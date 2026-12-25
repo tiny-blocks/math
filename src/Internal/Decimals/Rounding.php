@@ -21,7 +21,7 @@ final readonly class Rounding
         $calculator = Calculators::active();
         $isNegative = str_starts_with($whole, self::MINUS);
         $roundsAwayFromZero = $roundingMode->roundsAwayFromZero(
-            isEven: $calculator->remainder(numerator: $whole, denominator: self::TWO) === self::ZERO,
+            isEven: Digits::of(scale: Scale::zero(), unscaled: $whole)->isEven(),
             comparison: $comparison,
             isNegative: $isNegative
         );

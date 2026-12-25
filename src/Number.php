@@ -66,9 +66,9 @@ interface Number extends JsonSerializable
     /**
      * Compares this number with another.
      *
-     * <p>Exact whatever the pair of types. Two numbers of the same type are compared on their own
-     * representation. Across types the comparison goes through {@see BigRational}, the only form
-     * every number has exactly.</p>
+     * <p>Exact whatever the pair of types. Two numbers of the same type, and a {@see BigDecimal}
+     * against a {@see BigInteger}, are compared on their digits. Every other pair goes through
+     * {@see BigRational}, the only form every number has exactly.</p>
      *
      * @param Number $other The number to compare against.
      * @return int A negative number, zero, or a positive number.

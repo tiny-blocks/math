@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Test\TinyBlocks\Math\Unit;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use TinyBlocks\Math\BigDecimal;
 use TinyBlocks\Math\BigDecimals;
 use TinyBlocks\Math\BigInteger;
 use TinyBlocks\Math\BigRational;
+use TinyBlocks\Math\Calculators;
 use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\ExponentOutOfRange;
 use TinyBlocks\Math\Exceptions\InexactConversion;
@@ -24,6 +26,11 @@ use TinyBlocks\Math\RoundingMode;
 
 final class BigDecimalTest extends TestCase
 {
+    protected function tearDown(): void
+    {
+        Calculators::reset();
+    }
+
     public function testNegatedThenKeepsTheScale(): void
     {
         /** @Given a decimal with two fractional digits */
@@ -141,6 +148,18 @@ final class BigDecimalTest extends TestCase
         self::assertSame('100/3', $actual->toString());
     }
 
+    public function testFromStringThenReadsBackTheStringForm(): void
+    {
+        /** @Given the string form of a decimal */
+        $literal = '10.50';
+
+        /** @When a decimal is created from it */
+        $actual = BigDecimal::fromString(value: $literal);
+
+        /** @Then the string form is preserved */
+        self::assertSame($literal, $actual->toString());
+    }
+
     #[DataProvider('equalityProvider')]
     public function testEqualsAndIsEqualToThenDisagreeOnScale(
         string $value,
@@ -192,6 +211,18 @@ final class BigDecimalTest extends TestCase
 
         /** @Then the shortest decimal that round-trips is used */
         self::assertSame($expected, $actual->toString());
+    }
+
+    public function testDividedByWhenScalesDifferThenStaysExact(): void
+    {
+        /** @Given an amount with two fractional digits */
+        $amount = BigDecimal::of(value: '-0.75');
+
+        /** @When it is divided by a value with a single fractional digit */
+        $actual = $amount->dividedBy(divisor: BigDecimal::of(value: '1.5'));
+
+        /** @Then the exact fraction ignores both scales */
+        self::assertSame('-1/2', $actual->toString());
     }
 
     #[DataProvider('squareRootProvider')]
@@ -458,6 +489,19 @@ final class BigDecimalTest extends TestCase
         self::assertSame($expected, $actual->toString());
     }
 
+    public function testFromFloatWhenValueIsSubnormalThenKeepsASingleDigit(): void
+    {
+        /** @Given the smallest positive float */
+        $value = 5.0e-324;
+
+        /** @When a decimal is created from it */
+        $actual = BigDecimal::fromFloat(value: $value);
+
+        /** @Then the only significant digit is the last one */
+        self::assertSame(324, $actual->scale());
+        self::assertSame('5', $actual->unscaledValue()->toString());
+    }
+
     public function testFractionalPartWhenValueIsNegativeThenCarriesTheSign(): void
     {
         /** @Given a negative decimal */
@@ -482,6 +526,23 @@ final class BigDecimalTest extends TestCase
         BigDecimal::fromFloat(value: $value);
     }
 
+    #[DataProvider('digitsProvider')]
+    #[RequiresPhpExtension('bcmath')]
+    public function testCompareToWhenTheOtherHoldsDigitsThenOnlyComparesOnce(Number $other): void
+    {
+        /** @Given a backend that records what it is asked for */
+        $calculator = new CountingCalculatorMock();
+
+        /** @And that backend registered for the process */
+        Calculators::register(calculator: $calculator);
+
+        /** @When a decimal is compared with a number that is not a fraction */
+        BigDecimal::of(value: '1234.56')->compareTo(other: $other);
+
+        /** @Then a single operation is enough */
+        self::assertSame(1, $calculator->operations());
+    }
+
     public function testFromFloatWhenValueIsNotFiniteThenNumberNotWellFormed(): void
     {
         /** @Given a float that is not a number */
@@ -492,6 +553,27 @@ final class BigDecimalTest extends TestCase
 
         /** @When a decimal is created from it */
         BigDecimal::fromFloat(value: $value);
+    }
+
+    public function testFromFloatWhenValueIsAnAmountInCentsThenKeepsItsDigits(): void
+    {
+        /** @Given every amount from one cent to one hundred, written with its own digits */
+        $literals = array_map(
+            static fn(int $cents): string => BigDecimal::ofUnscaledValue(
+                scale: 2,
+                unscaled: BigInteger::of(value: $cents)
+            )->withoutTrailingZeros()->toString(),
+            range(1, 10000)
+        );
+
+        /** @When each of them is read back from its float */
+        $actual = array_map(
+            static fn(string $literal): string => BigDecimal::fromFloat(value: (float)$literal)->toString(),
+            $literals
+        );
+
+        /** @Then no amount gains a digit */
+        self::assertSame($literals, $actual);
     }
 
     public function testFromFloatWhenAdditionLostPrecisionThenTheLossIsVisible(): void
@@ -544,6 +626,21 @@ final class BigDecimalTest extends TestCase
 
         /** @When it is converted to a float */
         $amount->toFloat();
+    }
+
+    public function testFromFloatWhenValueIsExtremeThenItCastsBackToTheSameFloat(): void
+    {
+        /** @Given the smallest and the largest floats, with both signs */
+        $floats = [PHP_FLOAT_MIN, PHP_FLOAT_MAX, -PHP_FLOAT_MAX, 5.0e-324, -5.0e-324];
+
+        /** @When each of them is read and cast back */
+        $actual = array_map(
+            static fn(float $value): float => BigDecimal::fromFloat(value: $value)->toFloat(),
+            $floats
+        );
+
+        /** @Then no float changes */
+        self::assertSame($floats, $actual);
     }
 
     public function testOfWhenExponentIsAtTheNegativeLimitThenTheScaleIsAccepted(): void
@@ -652,6 +749,14 @@ final class BigDecimalTest extends TestCase
             'Identity'      => ['value' => '1.50', 'exponent' => 1, 'expected' => '1.50'],
             'Cube'          => ['value' => '1.5', 'exponent' => 3, 'expected' => '3.375'],
             'Negative base' => ['value' => '-1.5', 'exponent' => 2, 'expected' => '2.25']
+        ];
+    }
+
+    public static function digitsProvider(): array
+    {
+        return [
+            'Decimal' => ['other' => BigDecimal::of(value: '1234.5')],
+            'Integer' => ['other' => BigInteger::of(value: 1234)]
         ];
     }
 
@@ -789,6 +894,8 @@ final class BigDecimalTest extends TestCase
     {
         return [
             'Equal to a fraction'     => ['value' => '1.50', 'other' => BigRational::of(value: '3/2'), 'expected' => 0],
+            'Below a fraction'        => ['value' => '0.2', 'other' => BigRational::of(value: '1/3'), 'expected' => -1],
+            'Greater than an integer' => ['value' => '2.01', 'other' => BigInteger::of(value: 2), 'expected' => 1],
             'Equal to an integer'     => ['value' => '2.00', 'other' => BigInteger::of(value: 2), 'expected' => 0],
             'Less than an integer'    => ['value' => '1.50', 'other' => BigInteger::of(value: 2), 'expected' => -1],
             'Greater than a fraction' => ['value' => '1.50', 'other' => BigRational::of(value: '1/3'), 'expected' => 1]
@@ -942,7 +1049,8 @@ final class BigDecimalTest extends TestCase
             'Two points'      => ['value' => '1.2.3'],
             'Leading space'   => ['value' => ' 1'],
             'Huge exponent'   => ['value' => '1e10001'],
-            'Tiny exponent'   => ['value' => '1e-10001']
+            'Tiny exponent'   => ['value' => '1e-10001'],
+            'Trailing line'   => ['value' => "12\n"]
         ];
     }
 
@@ -953,7 +1061,13 @@ final class BigDecimalTest extends TestCase
             'One tenth'     => ['value' => 0.1, 'expected' => '0.1'],
             'One third'     => ['value' => (1 / 3), 'expected' => '0.3333333333333333'],
             'Negative zero' => ['value' => -0.0, 'expected' => '0'],
-            'Inexact sum'   => ['value' => (0.1 + 0.2), 'expected' => '0.30000000000000004']
+            'Inexact sum'   => ['value' => (0.1 + 0.2), 'expected' => '0.30000000000000004'],
+            'Cents'         => ['value' => 0.07, 'expected' => '0.07'],
+            'Amount'        => ['value' => 73992.07, 'expected' => '73992.07'],
+            'Negative'      => ['value' => -73992.07, 'expected' => '-73992.07'],
+            'Small power'   => ['value' => 1.0e-5, 'expected' => '0.00001'],
+            'Large power'   => ['value' => 1.0e23, 'expected' => '100000000000000000000000'],
+            'Power of two'  => ['value' => (2.0 ** -24), 'expected' => '0.00000005960464477539063']
         ];
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TinyBlocks\Math;
 
+use TinyBlocks\Mapper\ScalarCodec;
 use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\ExponentOutOfRange;
 use TinyBlocks\Math\Exceptions\InexactConversion;
@@ -24,6 +25,7 @@ use TinyBlocks\Math\Internal\StructuralHash;
  * exactness behind when ready, by naming a scale and a rounding mode, or by asking for an exact
  * decimal and handling the case where none exists.</p>
  */
+#[ScalarCodec(decode: 'fromString', encode: 'toString')]
 final readonly class BigRational implements Number
 {
     use NumberComparison;
@@ -49,6 +51,7 @@ final readonly class BigRational implements Number
      *                            exponent exceeds 10000 in magnitude.
      * @throws InexactConversion If either term of a fraction carries a fractional part.
      * @throws DivisionByZero If the denominator is zero.
+     * @throws ScaleOutOfRange If the literal implies a scale beyond the supported range.
      */
     public static function of(string|int $value): BigRational
     {
@@ -87,6 +90,25 @@ final readonly class BigRational implements Number
     public static function zero(): BigRational
     {
         return BigRational::of(value: self::ZERO);
+    }
+
+    /**
+     * Creates a BigRational from its string form.
+     *
+     * <p>Reads back what <code>{@see BigRational::toString()}</code> writes. Accepts the same strings as
+     * <code>{@see BigRational::of()}</code>, which also reads a native integer.</p>
+     *
+     * @param string $value The literal to read.
+     * @return BigRational The created instance.
+     * @throws NumberNotWellFormed If the literal is not a fraction, a decimal, or an integer, or if its
+     *                            exponent exceeds 10000 in magnitude.
+     * @throws InexactConversion If either term of a fraction carries a fractional part.
+     * @throws DivisionByZero If the denominator is zero.
+     * @throws ScaleOutOfRange If the literal implies a scale beyond the supported range.
+     */
+    public static function fromString(string $value): BigRational
+    {
+        return BigRational::of(value: $value);
     }
 
     /**
@@ -279,9 +301,9 @@ final readonly class BigRational implements Number
      */
     public function toDecimal(int $scale, RoundingMode $rounding): BigDecimal
     {
-        return BigDecimal::of(
-            value: $this->fraction->toDigits(scale: Scale::of(value: $scale), roundingMode: $rounding)->value()
-        );
+        $digits = $this->fraction->toDigits(scale: Scale::of(value: $scale), roundingMode: $rounding);
+
+        return BigDecimal::ofUnscaledValue(scale: $scale, unscaled: BigInteger::of(value: $digits->unscaled));
     }
 
     /**
@@ -369,11 +391,7 @@ final readonly class BigRational implements Number
      */
     public function toDecimalExact(): BigDecimal
     {
-        return BigDecimal::of(
-            value: $this->fraction
-                ->toDigits(scale: $this->fraction->exactScale(), roundingMode: RoundingMode::Down)
-                ->value()
-        );
+        return $this->toDecimal(scale: $this->fraction->exactScale()->value, rounding: RoundingMode::Down);
     }
 
     /**

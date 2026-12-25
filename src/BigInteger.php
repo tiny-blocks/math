@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TinyBlocks\Math;
 
+use TinyBlocks\Mapper\ScalarCodec;
 use TinyBlocks\Math\Exceptions\BaseOutOfRange;
 use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\ExponentOutOfRange;
@@ -25,6 +26,7 @@ use TinyBlocks\Math\Internal\StructuralHash;
  * pair of operands and raises only on a zero divisor. Truncating division is available separately
  * as <code>{@see BigInteger::quotient()}</code> and <code>{@see BigInteger::remainder()}</code>.</p>
  */
+#[ScalarCodec(decode: 'fromString', encode: 'toString')]
 final readonly class BigInteger implements Number
 {
     use NumberComparison;
@@ -49,7 +51,7 @@ final readonly class BigInteger implements Number
      */
     public static function of(string|int $value): BigInteger
     {
-        $digits = Digits::from(value: $value)->withoutTrailingZeros();
+        $digits = Digits::integral(value: $value);
 
         if ($digits->scale->value > 0) {
             throw InexactConversion::becauseFractionalPartWouldBeLost(value: (string)$value);
@@ -90,6 +92,22 @@ final readonly class BigInteger implements Number
     public static function fromBase(int $base, string $value): BigInteger
     {
         return new BigInteger(digits: PositionalBase::of(base: $base)->toDigits(value: $value));
+    }
+
+    /**
+     * Creates a BigInteger from its string form.
+     *
+     * <p>Reads back what <code>{@see BigInteger::toString()}</code> writes. Accepts the same strings as
+     * <code>{@see BigInteger::of()}</code>, which also reads a native integer.</p>
+     *
+     * @param string $value The literal to read.
+     * @return BigInteger The created instance.
+     * @throws NumberNotWellFormed If the literal is not a number, or its exponent exceeds 10000 in magnitude.
+     * @throws InexactConversion If the literal carries a non-zero fractional part.
+     */
+    public static function fromString(string $value): BigInteger
+    {
+        return BigInteger::of(value: $value);
     }
 
     /**
@@ -278,7 +296,7 @@ final readonly class BigInteger implements Number
     {
         return $other instanceof BigInteger
             ? $this->digits->compareTo(other: $other->digits)
-            : $this->toBigRational()->compareTo(other: $other);
+            : $this->toBigDecimal()->compareTo(other: $other);
     }
 
     /**
@@ -290,7 +308,11 @@ final readonly class BigInteger implements Number
      */
     public function dividedBy(BigInteger $divisor): BigRational
     {
-        return $this->toBigRational()->dividedBy(divisor: $divisor->toBigRational());
+        if ($divisor->isZero()) {
+            throw DivisionByZero::becauseDivisorIsZero(dividend: $this->toString());
+        }
+
+        return BigRational::ofFraction(numerator: $this, denominator: $divisor);
     }
 
     /**
@@ -344,7 +366,7 @@ final readonly class BigInteger implements Number
      */
     public function toBigDecimal(): BigDecimal
     {
-        return BigDecimal::of(value: $this->digits->value());
+        return BigDecimal::ofUnscaledValue(scale: 0, unscaled: $this);
     }
 
     /**

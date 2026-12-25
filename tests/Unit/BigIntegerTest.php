@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Test\TinyBlocks\Math\Unit;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use TinyBlocks\Math\BigDecimal;
 use TinyBlocks\Math\BigInteger;
 use TinyBlocks\Math\BigRational;
+use TinyBlocks\Math\Calculators;
 use TinyBlocks\Math\Exceptions\BaseOutOfRange;
 use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\ExponentOutOfRange;
@@ -22,6 +24,11 @@ use TinyBlocks\Math\Number;
 
 final class BigIntegerTest extends TestCase
 {
+    protected function tearDown(): void
+    {
+        Calculators::reset();
+    }
+
     public function testOneThenHoldsOne(): void
     {
         /** @Given nothing but the factory */
@@ -238,6 +245,18 @@ final class BigIntegerTest extends TestCase
 
         /** @Then the exact fraction is returned in lowest terms */
         self::assertSame('5/2', $actual->toString());
+    }
+
+    public function testFromStringThenReadsBackTheStringForm(): void
+    {
+        /** @Given the string form of an integer */
+        $literal = '-42';
+
+        /** @When an integer is created from it */
+        $actual = BigInteger::fromString(value: $literal);
+
+        /** @Then the string form is preserved */
+        self::assertSame($literal, $actual->toString());
     }
 
     public function testToBigRationalThenHasADenominatorOfOne(): void
@@ -483,6 +502,21 @@ final class BigIntegerTest extends TestCase
         BigInteger::fromBase(base: 16, value: $value);
     }
 
+    #[DataProvider('wideDivisorProvider')]
+    public function testGreatestCommonDivisorWhenValuesAreWideThenStaysExact(
+        string $value,
+        string $other,
+        string $expected
+    ): void {
+        /** @Given two integers around the native range with the divisor they share */
+
+        /** @When the greatest common divisor is taken */
+        $actual = BigInteger::of(value: $value)->greatestCommonDivisor(other: BigInteger::of(value: $other));
+
+        /** @Then no digit is lost */
+        self::assertSame($expected, $actual->toString());
+    }
+
     public function testToIntWhenValueBelowTheNativeRangeThenIntegerOverflow(): void
     {
         /** @Given an integer one below the smallest native integer */
@@ -493,6 +527,18 @@ final class BigIntegerTest extends TestCase
 
         /** @When it is converted to a native integer */
         $number->toInt();
+    }
+
+    public function testOfWhenLiteralEndsWithALineBreakThenNumberNotWellFormed(): void
+    {
+        /** @Given an integer followed by a line break */
+        $value = "12\n";
+
+        /** @Then a failure describing the malformed literal is raised */
+        $this->expectException(NumberNotWellFormed::class);
+
+        /** @When an integer is created from it */
+        BigInteger::of(value: $value);
     }
 
     public function testOfWhenValueCarriesAFractionalPartThenInexactConversion(): void
@@ -555,6 +601,23 @@ final class BigIntegerTest extends TestCase
 
         /** @When an integer is read in that base */
         BigInteger::fromBase(base: $base, value: '1');
+    }
+
+    #[RequiresPhpExtension('bcmath')]
+    public function testGreatestCommonDivisorWhenValuesFitTheNativeRangeThenReducesOnce(): void
+    {
+        /** @Given a backend that records what it is asked for */
+        $calculator = new CountingCalculatorMock();
+
+        /** @And that backend registered for the process */
+        Calculators::register(calculator: $calculator);
+
+        /** @When the divisor of two integers with eighteen digits is taken */
+        BigInteger::of(value: 679891637638612258)
+            ->greatestCommonDivisor(other: BigInteger::of(value: 420196140727489673));
+
+        /** @Then the backend is asked for a single remainder */
+        self::assertSame(1, $calculator->operations());
     }
 
     public function testPowerWhenExponentExceedsTheMagnitudeCeilingThenExponentOutOfRange(): void
@@ -671,6 +734,7 @@ final class BigIntegerTest extends TestCase
         return [
             'Equal to a decimal'      => ['value' => '5', 'other' => BigDecimal::of(value: '5.00'), 'expected' => 0],
             'Less than a decimal'     => ['value' => '5', 'other' => BigDecimal::of(value: '5.01'), 'expected' => -1],
+            'Greater than a decimal'  => ['value' => '-5', 'other' => BigDecimal::of(value: '-5.01'), 'expected' => 1],
             'Greater than a fraction' => ['value' => '5', 'other' => BigRational::of(value: '1/3'), 'expected' => 1]
         ];
     }
@@ -706,6 +770,42 @@ final class BigIntegerTest extends TestCase
             'Largest'  => ['value' => '9223372036854775807', 'expected' => PHP_INT_MAX],
             'Smallest' => ['value' => '-9223372036854775808', 'expected' => PHP_INT_MIN],
             'Zero'     => ['value' => '0', 'expected' => 0]
+        ];
+    }
+
+    public static function wideDivisorProvider(): array
+    {
+        return [
+            'Coprime past the range'  => [
+                'value'    => '9999999999999999999',
+                'other'    => '9999999999999999998',
+                'expected' => '1'
+            ],
+            'Same value'              => [
+                'value'    => '9999999999999999999',
+                'other'    => '9999999999999999999',
+                'expected' => '9999999999999999999'
+            ],
+            'Wide and narrow'         => [
+                'value'    => '123456789012345678901234567890',
+                'other'    => '90',
+                'expected' => '90'
+            ],
+            'Zero on the right'       => [
+                'value'    => '123456789012345678901234567890',
+                'other'    => '0',
+                'expected' => '123456789012345678901234567890'
+            ],
+            'Zero on the left'        => [
+                'value'    => '0',
+                'other'    => '7',
+                'expected' => '7'
+            ],
+            'Shared wide factor'      => [
+                'value'    => '246913578024691357802469135780',
+                'other'    => '370370367037037036703703703670',
+                'expected' => '123456789012345678901234567890'
+            ]
         ];
     }
 

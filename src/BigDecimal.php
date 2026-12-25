@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TinyBlocks\Math;
 
+use TinyBlocks\Mapper\ScalarCodec;
 use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\ExponentOutOfRange;
 use TinyBlocks\Math\Exceptions\InexactConversion;
@@ -32,6 +33,7 @@ use TinyBlocks\Math\Internal\StructuralHash;
  * operands for addition and subtraction, their sum for multiplication, and the scale times the
  * exponent for a power.</p>
  */
+#[ScalarCodec(decode: 'fromString', encode: 'toString')]
 final readonly class BigDecimal implements Number
 {
     use NumberComparison;
@@ -99,6 +101,22 @@ final readonly class BigDecimal implements Number
     public static function fromFloat(float $value): BigDecimal
     {
         return new BigDecimal(digits: Digits::fromFloat(value: $value));
+    }
+
+    /**
+     * Creates a BigDecimal from its string form.
+     *
+     * <p>Reads back what <code>{@see BigDecimal::toString()}</code> writes. Accepts the same strings as
+     * <code>{@see BigDecimal::of()}</code>, which also reads a native integer.</p>
+     *
+     * @param string $value The literal to read.
+     * @return BigDecimal The created instance.
+     * @throws NumberNotWellFormed If the literal is not a number, or its exponent exceeds 10000 in magnitude.
+     * @throws ScaleOutOfRange If the literal implies a scale beyond the supported range.
+     */
+    public static function fromString(string $value): BigDecimal
+    {
+        return BigDecimal::of(value: $value);
     }
 
     /**
@@ -314,9 +332,11 @@ final readonly class BigDecimal implements Number
      */
     public function compareTo(Number $other): int
     {
-        return $other instanceof BigDecimal
-            ? $this->digits->compareTo(other: $other->digits)
-            : $this->toBigRational()->compareTo(other: $other);
+        return match (true) {
+            $other instanceof BigDecimal => $this->digits->compareTo(other: $other->digits),
+            $other instanceof BigInteger => $this->digits->compareTo(other: $other->toBigDecimal()->digits),
+            default                      => $this->toBigRational()->compareTo(other: $other)
+        };
     }
 
     /**
@@ -328,7 +348,16 @@ final readonly class BigDecimal implements Number
      */
     public function dividedBy(BigDecimal $divisor): BigRational
     {
-        return $this->toBigRational()->dividedBy(divisor: $divisor->toBigRational());
+        if ($divisor->isZero()) {
+            throw DivisionByZero::becauseDivisorIsZero(dividend: $this->toBigRational()->toString());
+        }
+
+        $scale = $this->digits->scale->greatest(other: $divisor->digits->scale);
+
+        return BigRational::ofFraction(
+            numerator: BigInteger::of(value: $this->digits->alignedTo(scale: $scale)),
+            denominator: BigInteger::of(value: $divisor->digits->alignedTo(scale: $scale))
+        );
     }
 
     /**

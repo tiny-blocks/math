@@ -6,7 +6,6 @@ namespace TinyBlocks\Math\Internal\Decimals;
 
 use TinyBlocks\Math\Calculators;
 use TinyBlocks\Math\Exceptions\IntegerOverflow;
-use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
 use TinyBlocks\Math\Internal\Exponent;
 use TinyBlocks\Math\Internal\GreatestCommonDivisor;
 use TinyBlocks\Math\RoundingMode;
@@ -16,12 +15,10 @@ final readonly class Digits
     private const string ONE = '1';
     private const string ZERO = '0';
     private const string MINUS = '-';
-    private const string SIGNS = '-+';
-    private const string PATTERN = '/^(?<sign>[+-]?)(?=\.?\d)(?<integral>\d*)(?:\.(?<fractional>\d*))?'
-        . '(?:[eE](?<exponent>[+-]?\d+))?$/';
+    private const string POINT = '.';
+    private const string PREFIX = '-+0';
+    private const int SHORTEST = -1;
     private const array EVEN_DIGITS = ['0', '2', '4', '6', '8'];
-    private const int MAXIMUM_EXPANSION = 10000;
-    private const array SIGNIFICANT_DIGITS = [16, 17];
 
     private function __construct(public Scale $scale, public string $unscaled)
     {
@@ -34,34 +31,9 @@ final readonly class Digits
 
     public static function from(string|int $value): Digits
     {
-        $text = (string)$value;
-
-        if (preg_match(self::PATTERN, $text, $parts) !== 1) {
-            throw NumberNotWellFormed::becauseValueIsNotNumeric(value: $text);
-        }
-
-        $exponent = intval(($parts['exponent'] ?? ''));
-
-        if (abs($exponent) > self::MAXIMUM_EXPANSION) {
-            throw NumberNotWellFormed::becauseExponentIsTooLarge(value: $text, maximum: self::MAXIMUM_EXPANSION);
-        }
-
-        $fractional = ($parts['fractional'] ?? '');
-        $places = (strlen($fractional) - $exponent);
-        $template = '%s%s%s%s';
-
-        return new Digits(
-            scale: Scale::of(value: max(0, $places)),
-            unscaled: Digits::normalized(
-                text: sprintf(
-                    $template,
-                    $parts['sign'],
-                    $parts['integral'],
-                    $fractional,
-                    str_repeat(self::ZERO, max(0, (0 - $places)))
-                )
-            )
-        );
+        return is_int($value)
+            ? new Digits(scale: Scale::zero(), unscaled: (string)$value)
+            : new Literal()->toDigits(text: $value);
     }
 
     public static function tenTo(int $exponent): string
@@ -71,30 +43,32 @@ final readonly class Digits
         return sprintf($template, self::ONE, str_repeat(self::ZERO, $exponent));
     }
 
+    public static function integral(string|int $value): Digits
+    {
+        $literal = strval($value);
+
+        return strval(intval($literal)) === $literal
+            ? new Digits(scale: Scale::zero(), unscaled: $literal)
+            : Digits::from(value: $literal)->withoutTrailingZeros();
+    }
+
     public static function fromFloat(float $value): Digits
     {
-        $template = '%%.%dG';
+        $template = '%.*H';
 
-        foreach (self::SIGNIFICANT_DIGITS as $digits) {
-            $format = sprintf($template, $digits);
-            $candidate = sprintf($format, $value);
-
-            if ((float)$candidate === $value) {
-                return Digits::from(value: $candidate);
-            }
-        }
-
-        return Digits::from(value: (string)var_export($value, true));
+        return Digits::from(value: sprintf($template, self::SHORTEST, $value))->withoutTrailingZeros();
     }
 
     public static function normalized(string $text): string
     {
-        $magnitude = ltrim(ltrim($text, self::SIGNS), self::ZERO);
-        $template = '%s%s';
+        $magnitude = ltrim($text, self::PREFIX);
+        $template = '-%s';
 
-        return $magnitude === ''
-            ? self::ZERO
-            : sprintf($template, str_starts_with($text, self::MINUS) ? self::MINUS : '', $magnitude);
+        return match (true) {
+            $magnitude === ''                   => self::ZERO,
+            str_starts_with($text, self::MINUS) => sprintf($template, $magnitude),
+            default                             => $magnitude
+        };
     }
 
     public function plus(Digits $other): Digits
@@ -104,15 +78,23 @@ final readonly class Digits
         return new Digits(
             scale: $scale,
             unscaled: Calculators::active()->add(
-                left: $this->shiftedBy(places: $scale->placesFrom(other: $this->scale)),
-                right: $other->shiftedBy(places: $scale->placesFrom(other: $other->scale))
+                left: $this->alignedTo(scale: $scale),
+                right: $other->alignedTo(scale: $scale)
             )
         );
     }
 
     public function minus(Digits $other): Digits
     {
-        return $this->plus(other: $other->negated());
+        $scale = $this->scale->greatest(other: $other->scale);
+
+        return new Digits(
+            scale: $scale,
+            unscaled: Calculators::active()->subtract(
+                minuend: $this->alignedTo(scale: $scale),
+                subtrahend: $other->alignedTo(scale: $scale)
+            )
+        );
     }
 
     public function power(int $exponent): Digits
@@ -145,13 +127,12 @@ final readonly class Digits
         }
 
         $padded = str_pad(ltrim($this->unscaled, self::MINUS), ($this->scale->value + 1), self::ZERO, STR_PAD_LEFT);
-        $template = '%s%s.%s';
+        $template = '%s%s';
 
         return sprintf(
             $template,
             $this->isNegative() ? self::MINUS : '',
-            substr($padded, 0, -$this->scale->value),
-            substr($padded, -$this->scale->value)
+            substr_replace($padded, self::POINT, -$this->scale->value, 0)
         );
     }
 
@@ -189,13 +170,20 @@ final readonly class Digits
         );
     }
 
+    public function alignedTo(Scale $scale): string
+    {
+        return $scale->equals(other: $this->scale)
+            ? $this->unscaled
+            : $this->shiftedBy(places: $scale->placesFrom(other: $this->scale));
+    }
+
     public function compareTo(Digits $other): int
     {
         $scale = $this->scale->greatest(other: $other->scale);
 
         return Calculators::active()->compare(
-            left: $this->shiftedBy(places: $scale->placesFrom(other: $this->scale)),
-            right: $other->shiftedBy(places: $scale->placesFrom(other: $other->scale))
+            left: $this->alignedTo(scale: $scale),
+            right: $other->alignedTo(scale: $scale)
         );
     }
 
@@ -214,7 +202,9 @@ final readonly class Digits
     {
         $template = '%s%s';
 
-        return Digits::normalized(text: sprintf($template, $this->unscaled, str_repeat(self::ZERO, $places)));
+        return $this->isZero()
+            ? self::ZERO
+            : sprintf($template, $this->unscaled, str_repeat(self::ZERO, $places));
     }
 
     public function withScale(Scale $scale, RoundingMode $roundingMode): Digits

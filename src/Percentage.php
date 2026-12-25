@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TinyBlocks\Math;
 
 use JsonSerializable;
+use TinyBlocks\Mapper\ScalarCodec;
 use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
 use TinyBlocks\Math\Exceptions\ScaleOutOfRange;
 use TinyBlocks\Math\Internal\StructuralHash;
@@ -20,6 +21,7 @@ use TinyBlocks\Math\Internal\StructuralHash;
  * rate and a one hundred and fifty percent increase are both real. There is no invariant to
  * enforce here and therefore no failure to raise.</p>
  */
+#[ScalarCodec(decode: 'fromString', encode: 'toString')]
 final readonly class Percentage implements JsonSerializable
 {
     private const string SIGN = '%';
@@ -71,6 +73,23 @@ final readonly class Percentage implements JsonSerializable
     public static function fromRatio(Ratio $ratio, int $scale, RoundingMode $rounding): Percentage
     {
         return $ratio->toPercentage(scale: $scale, rounding: $rounding);
+    }
+
+    /**
+     * Creates a Percentage from its string form.
+     *
+     * <p>Reads back what <code>{@see Percentage::toString()}</code> writes. Accepts the same strings as
+     * <code>{@see Percentage::of()}</code>, which also reads a native integer. The percent sign is
+     * optional.</p>
+     *
+     * @param string $value The literal to read.
+     * @return Percentage The created instance.
+     * @throws NumberNotWellFormed If the literal is not a number, or its exponent exceeds 10000 in magnitude.
+     * @throws ScaleOutOfRange If the literal implies a scale beyond the supported range.
+     */
+    public static function fromString(string $value): Percentage
+    {
+        return Percentage::of(value: $value);
     }
 
     /**
