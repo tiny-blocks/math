@@ -33,7 +33,8 @@
         "phpstan/phpstan": "^2.3",
         "phpunit/phpunit": "^13.4",
         "slevomat/coding-standard": "^8.31",
-        "squizlabs/php_codesniffer": "^4.0"
+        "squizlabs/php_codesniffer": "^4.0",
+        "tiny-blocks/mapper": "^3.2"
     },
     "suggest": {
         "ext-bcmath": "Runs the arithmetic through libbcmath, which the pure PHP fallback matches to the digit but trails on speed, by an order of magnitude on most operations and by several dozen times on square roots."

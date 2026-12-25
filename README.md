@@ -12,6 +12,7 @@
     + [Percentage](#percentage)
     + [Ratio](#ratio)
     + [BigDecimals](#bigdecimals)
+    + [Mapper](#mapper)
     + [RoundingMode](#roundingmode)
     + [Failures](#failures)
     + [Calculation backend](#calculation-backend)
@@ -61,9 +62,9 @@ Every numeric type is immutable, and every operation returns a new instance.
 The contract `BigInteger`, `BigDecimal` and `BigRational` share. Every method below works across all three, so a
 function can take a `Number` and compare or convert whatever arrives.
 
-Comparison is exact whatever the pair of types. Two numbers of the same type are compared on their own representation.
-Across types the comparison goes through `BigRational`, the only form every number has exactly, which is what keeps the
-contract to one method instead of one per pair of types.
+Comparison is exact whatever the pair of types. Two numbers of the same type, and a `BigDecimal` against a `BigInteger`,
+are compared on their digits. Every other pair goes through `BigRational`, the only form every number has exactly, which
+is what keeps the contract to one method instead of one per pair of types.
 
 | Method                                  | Returns       | Notes                                            |
 |-----------------------------------------|---------------|--------------------------------------------------|
@@ -132,6 +133,7 @@ $final->toScale(scale: 2, rounding: RoundingMode::HalfEven);
 | `one()`                                             | `BigDecimal`  | 0.                        |
 | `zero()`                                            | `BigDecimal`  | 0.                        |
 | `fromFloat(float $value)`                           | `BigDecimal`  | The shortest round-trip.  |
+| `fromString(string $value)`                         | `BigDecimal`  | The scale of the literal. |
 | `ofUnscaledValue(int $scale, BigInteger $unscaled)` | `BigDecimal`  | `$scale`.                 |
 | `plus(BigDecimal $addend)`                          | `BigDecimal`  | `max(a, b)`.              |
 | `minus(BigDecimal $subtrahend)`                     | `BigDecimal`  | `max(a, b)`.              |
@@ -199,6 +201,7 @@ BigInteger::of(value: '9007199254740993')
 | `one()`                                    | `BigInteger`  |                                     |
 | `zero()`                                   | `BigInteger`  |                                     |
 | `fromBase(int $base, string $value)`       | `BigInteger`  | Base 2 to 36, case-insensitive.     |
+| `fromString(string $value)`                | `BigInteger`  | Reads the `toString()` form back.   |
 | `plus(BigInteger $addend)`                 | `BigInteger`  |                                     |
 | `minus(BigInteger $subtrahend)`            | `BigInteger`  |                                     |
 | `multipliedBy(BigInteger $multiplier)`     | `BigInteger`  |                                     |
@@ -245,6 +248,7 @@ $share->toDecimal(scale: 2, rounding: RoundingMode::HalfEven)->toString();
 | Method                                                       | Returns       | Notes                                      |
 |--------------------------------------------------------------|---------------|--------------------------------------------|
 | `of(string\|int $value)`                                     | `BigRational` | Accepts `3/4`, `0.75`, and `3`.            |
+| `fromString(string $value)`                                  | `BigRational` | Reads the `toString()` form back.          |
 | `ofFraction(BigInteger $numerator, BigInteger $denominator)` | `BigRational` | Reduced on construction.                   |
 | `one()`                                                      | `BigRational` |                                            |
 | `zero()`                                                     | `BigRational` |                                            |
@@ -294,6 +298,7 @@ Percentage::of(value: '12.5')
 | `of(string\|int $value)`                                      | `Percentage` | `'12.5'` is twelve and a half percent. A trailing `%` is accepted. |
 | `zero()`                                                      | `Percentage` |                                                                    |
 | `fromRatio(Ratio $ratio, int $scale, RoundingMode $rounding)` | `Percentage` | A scale is required, a ratio may not terminate.                    |
+| `fromString(string $value)`                                   | `Percentage` | Reads the `toString()` form back.                                  |
 | `rate()`                                                      | `BigDecimal` | `0.125` for twelve and a half percent.                             |
 | `applyTo(BigDecimal $amount)`                                 | `BigDecimal` | Exact.                                                             |
 | `increase(BigDecimal $amount)`                                | `BigDecimal` | Exact.                                                             |
@@ -381,6 +386,43 @@ BigDecimal::of(value: '100.00')
 | `count()`                     | `int`              | The collection is `Countable`.                          |
 | `getIterator()`               | `Traversable`      | The collection is iterable with `foreach`.              |
 | `jsonSerialize()`             | `list<string>`     | A JSON array of strings, which reads back through `of`. |
+
+<div id='mapper'></div>
+
+### Mapper
+
+With [tiny-blocks/mapper](https://github.com/tiny-blocks/mapper), `BigDecimal`, `BigInteger`, `BigRational`,
+`Percentage` and `Ratio` are written as the string `toString()` returns and read back from it, the same form
+`json_encode` gives. The library declares this with an attribute, so it does not require the mapper and nothing changes
+when the mapper is not installed.
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use TinyBlocks\Mapper\Mapper;
+use TinyBlocks\Math\BigDecimal;
+use TinyBlocks\Math\Percentage;
+
+final readonly class Discount
+{
+    public function __construct(public BigDecimal $amount, public Percentage $percentage)
+    {
+    }
+}
+
+$mapper = Mapper::create();
+$discount = $mapper->toObject(type: Discount::class, source: '{"amount":"10.50","percentage":"12.5%"}');
+
+$mapper->toJson(source: $discount);
+# {"amount":"10.50","percentage":"12.5%"}
+```
+
+An object whose only property is one of these types is written as the same string, because the mapper reduces a wrapper of
+a scalar to that scalar.
+
+Only strings are read. A JSON number is refused, because it may have lost digits before it reaches the library.
 
 <div id='roundingmode'></div>
 
@@ -473,10 +515,11 @@ backend that needs nothing beyond 64-bit integers. The pure PHP backend is verif
 that crosses every limb boundary and both signs, so the two agree digit for digit and the extension is a speed
 decision rather than a correctness one.
 
-The gap is worth planning for. Measured on the project image, 2000 scale-2 money operations take about 280 ms on BCMath
-and about 3.4 s on the pure PHP backend, and 200 exact divisions take about 60 ms against about 15 s. Division is the
-widest gap because each quotient digit costs a full-width multiply and compare. Install `ext-bcmath` on any host that
-does real volume, and treat the pure PHP backend as the guarantee that the library still runs where you cannot.
+The gap is worth planning for. Measured on the project image, 2000 scale-2 money operations take about 8 ms on BCMath and
+about 31 ms on the pure PHP backend, and 200 divisions rounded to scale 2 take about 4 ms against about 31 ms. The gap
+widens with the operands: one division of a 99-digit value takes about 0.1 ms against about 4.5 ms, because each quotient
+digit costs a full-width multiply and compare. Install `ext-bcmath` on any host that does real volume, and treat the pure
+PHP backend as the guarantee that the library still runs where you cannot.
 
 A registered backend always wins over the resolved one, and it is checked when it is registered rather than when it is
 used, so a bootstrap mistake surfaces at bootstrap. When a GMP backend is added it goes at the front.

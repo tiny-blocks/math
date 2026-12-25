@@ -163,6 +163,18 @@ final class BigRationalTest extends TestCase
         self::assertSame($expected, $actual->toString());
     }
 
+    public function testFromStringThenReadsBackTheStringForm(): void
+    {
+        /** @Given the string form of a fraction */
+        $literal = '-3/4';
+
+        /** @When a fraction is created from it */
+        $actual = BigRational::fromString(value: $literal);
+
+        /** @Then the string form is preserved */
+        self::assertSame($literal, $actual->toString());
+    }
+
     #[DataProvider('decimalProvider')]
     public function testToDecimalThenRoundsAtTheRequestedScale(
         string $value,
@@ -281,6 +293,18 @@ final class BigRationalTest extends TestCase
 
         /** @Then the answer matches */
         self::assertSame($terminates, $actual);
+    }
+
+    #[DataProvider('malformedLiteralProvider')]
+    public function testOfWhenLiteralIsMalformedThenNumberNotWellFormed(string $value): void
+    {
+        /** @Given a literal that is not a fraction, a decimal, or an integer */
+
+        /** @Then a failure describing the malformed literal is raised */
+        $this->expectException(NumberNotWellFormed::class);
+
+        /** @When a fraction is created from it */
+        BigRational::of(value: $value);
     }
 
     #[DataProvider('termsProvider')]
@@ -411,6 +435,32 @@ final class BigRationalTest extends TestCase
 
         /** @When it is raised to the largest negative exponent the library accepts */
         $fraction->power(exponent: -2147483647);
+    }
+
+    public function testHasTerminatingDecimalWhenTheScaleIsBeyondTheSupportedRangeThenStillAnswers(): void
+    {
+        /** @Given a terminating fraction that needs more digits than the largest scale */
+        $fraction = BigRational::of(value: '1/2')->power(exponent: 10001);
+
+        /** @When the question is asked */
+        $actual = $fraction->hasTerminatingDecimal();
+
+        /** @Then the answer does not depend on the supported scale */
+        self::assertTrue($actual);
+    }
+
+    public function testToDecimalExactWhenExpansionRepeatsPastTheLargestScaleThenNonTerminatingDecimal(): void
+    {
+        /** @Given a repeating fraction whose denominator carries more factors of two than the largest scale */
+        $fraction = BigRational::of(value: '1/2')
+            ->power(exponent: 10001)
+            ->dividedBy(divisor: BigRational::of(value: 3));
+
+        /** @Then a failure telling that more digits would not help is raised */
+        $this->expectException(NonTerminatingDecimal::class);
+
+        /** @When it is converted without rounding */
+        $fraction->toDecimalExact();
     }
 
     public static function signProvider(): array
@@ -568,7 +618,9 @@ final class BigRationalTest extends TestCase
             'Hundredths'  => ['value' => '1/100', 'terminates' => true],
             'Twentieths'  => ['value' => '1/20', 'terminates' => true],
             'Integer'     => ['value' => '3', 'terminates' => true],
-            'Zero'        => ['value' => '0', 'terminates' => true]
+            'Zero'        => ['value' => '0', 'terminates' => true],
+            'Wide halves' => ['value' => '1/1267650600228229401496703205376', 'terminates' => true],
+            'Wide thirds' => ['value' => '1/3802951800684688204490109616128', 'terminates' => false]
         ];
     }
 
@@ -581,6 +633,15 @@ final class BigRationalTest extends TestCase
             'Twentieths' => ['value' => '1/20', 'expected' => '0.05'],
             'Integer'    => ['value' => '3', 'expected' => '3'],
             'Zero'       => ['value' => '0', 'expected' => '0']
+        ];
+    }
+
+    public static function malformedLiteralProvider(): array
+    {
+        return [
+            'Decimal with a line break'     => ['value' => "0.5\n"],
+            'Numerator with a line break'   => ['value' => "1\n/2"],
+            'Denominator with a line break' => ['value' => "1/2\n"]
         ];
     }
 }

@@ -20,6 +20,7 @@ final readonly class Fraction
     private const string FIVE = '5';
     private const string ZERO = '0';
     private const string MINUS = '-';
+    private const int BITS_PER_DIGIT = 4;
 
     private function __construct(public string $numerator, public string $denominator)
     {
@@ -27,15 +28,15 @@ final readonly class Fraction
 
     public static function of(string $numerator, string $denominator): Fraction
     {
-        $calculator = Calculators::active();
-
-        if ($calculator->compare(left: $denominator, right: self::ZERO) === 0) {
+        if ($denominator === self::ZERO) {
             throw DivisionByZero::becauseDenominatorIsZero(numerator: $numerator);
         }
 
-        $sign = (string)$calculator->compare(left: $denominator, right: self::ZERO);
-        $signed = $calculator->multiply(left: $numerator, right: $sign);
-        $positive = $calculator->multiply(left: $denominator, right: $sign);
+        $calculator = Calculators::active();
+        $positive = ltrim($denominator, self::MINUS);
+        $signed = $positive === $denominator
+            ? $numerator
+            : $calculator->subtract(minuend: self::ZERO, subtrahend: $numerator);
         $divisor = new GreatestCommonDivisor()->of(left: ltrim($signed, self::MINUS), right: $positive);
 
         return new Fraction(
@@ -77,14 +78,6 @@ final readonly class Fraction
     public function isZero(): bool
     {
         return $this->numerator === self::ZERO;
-    }
-
-    private function divides(Scale $scale): bool
-    {
-        return Calculators::active()->remainder(
-            numerator: Digits::tenTo(exponent: $scale->value),
-            denominator: $this->denominator
-        ) === self::ZERO;
     }
 
     public function negated(): Fraction
@@ -136,9 +129,7 @@ final readonly class Fraction
 
     public function exactScale(): Scale
     {
-        $scale = $this->minimalScale();
-
-        if (!$this->divides(scale: $scale)) {
+        if (!$this->hasTerminatingDecimal()) {
             $template = '%s/%s';
 
             throw NonTerminatingDecimal::becauseExpansionRepeats(
@@ -146,7 +137,7 @@ final readonly class Fraction
             );
         }
 
-        return $scale;
+        return Scale::of(value: max($this->factorCount(factor: self::TWO), $this->factorCount(factor: self::FIVE)));
     }
 
     public function isNegative(): bool
@@ -177,11 +168,6 @@ final readonly class Fraction
         return $count;
     }
 
-    private function minimalScale(): Scale
-    {
-        return Scale::of(value: max($this->factorCount(factor: self::TWO), $this->factorCount(factor: self::FIVE)));
-    }
-
     public function multipliedBy(Fraction $other): Fraction
     {
         $calculator = Calculators::active();
@@ -194,6 +180,11 @@ final readonly class Fraction
 
     public function hasTerminatingDecimal(): bool
     {
-        return $this->divides(scale: $this->minimalScale());
+        $places = (strlen($this->denominator) * self::BITS_PER_DIGIT);
+
+        return Calculators::active()->remainder(
+            numerator: Digits::tenTo(exponent: $places),
+            denominator: $this->denominator
+        ) === self::ZERO;
     }
 }

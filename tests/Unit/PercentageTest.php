@@ -86,6 +86,18 @@ final class PercentageTest extends TestCase
         self::assertSame($expected, $actual->toString());
     }
 
+    public function testFromStringThenReadsBackTheStringForm(): void
+    {
+        /** @Given the string form of a percentage */
+        $literal = '12.50%';
+
+        /** @When a percentage is created from it */
+        $actual = Percentage::fromString(value: $literal);
+
+        /** @Then the string form is preserved */
+        self::assertSame($literal, $actual->toString());
+    }
+
     #[DataProvider('comparisonProvider')]
     public function testComparisonPredicatesThenIgnoreTheScale(string $value, string $other, int $expected): void
     {
@@ -198,6 +210,18 @@ final class PercentageTest extends TestCase
 
         /** @Then it is rounded at that scale */
         self::assertSame('33.33%', $actual->toString());
+    }
+
+    public function testFromStringWhenThePercentSignIsAbsentThenReadsTheSameRate(): void
+    {
+        /** @Given a rate written without the percent sign */
+        $literal = '12.50';
+
+        /** @When a percentage is created from it */
+        $actual = Percentage::fromString(value: $literal);
+
+        /** @Then it reads as the same rate */
+        self::assertSame('12.50%', $actual->toString());
     }
 
     public static function rateProvider(): array

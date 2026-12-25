@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TinyBlocks\Math;
 
 use JsonSerializable;
+use TinyBlocks\Mapper\ScalarCodec;
 use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\InexactConversion;
 use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
@@ -21,6 +22,7 @@ use TinyBlocks\Math\Internal\StructuralHash;
  * <p><code>{@see Ratio::between()}</code> derives a proportion from two arbitrary numbers without
  * anyone naming a scale, because the result stays exact.</p>
  */
+#[ScalarCodec(decode: 'from', encode: 'toString')]
 final readonly class Ratio implements JsonSerializable
 {
     private const string HUNDRED = '100';

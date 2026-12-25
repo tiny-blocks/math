@@ -9,17 +9,27 @@ use TinyBlocks\Math\Calculators;
 final readonly class GreatestCommonDivisor
 {
     private const string ZERO = '0';
+    private const int NATIVE_LENGTH = 18;
 
     public function of(string $left, string $right): string
     {
         $calculator = Calculators::active();
 
-        while ($right !== self::ZERO) {
-            $remainder = $calculator->remainder(numerator: $left, denominator: $right);
-            $left = $right;
-            $right = $remainder;
+        while (strlen($right) > self::NATIVE_LENGTH) {
+            [$left, $right] = [$right, $calculator->remainder(numerator: $left, denominator: $right)];
         }
 
-        return $left;
+        if ($right === self::ZERO) {
+            return $left;
+        }
+
+        $divisor = intval($right);
+        $remainder = intval($calculator->remainder(numerator: $left, denominator: $right));
+
+        while ($remainder !== 0) {
+            [$divisor, $remainder] = [$remainder, ($divisor % $remainder)];
+        }
+
+        return strval($divisor);
     }
 }
