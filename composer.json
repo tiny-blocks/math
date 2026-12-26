@@ -4,13 +4,17 @@
     "license": "MIT",
     "type": "library",
     "keywords": [
+        "php",
         "math",
         "decimal",
-        "rational",
-        "big-number",
+        "rounding",
+        "bignumber",
+        "precision",
         "percentage",
+        "open-source",
         "tiny-blocks",
         "value-object",
+        "rational-numbers",
         "arbitrary-precision"
     ],
     "authors": [
