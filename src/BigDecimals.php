@@ -7,6 +7,7 @@ namespace TinyBlocks\Math;
 use Countable;
 use IteratorAggregate;
 use JsonSerializable;
+use TinyBlocks\Mapper\Factory;
 use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
 use TinyBlocks\Math\Exceptions\ScaleOutOfRange;
 use Traversable;
@@ -20,6 +21,7 @@ use Traversable;
  *
  * @implements IteratorAggregate<int, BigDecimal>
  */
+#[Factory(method: 'from')]
 final readonly class BigDecimals implements Countable, IteratorAggregate, JsonSerializable
 {
     /** @var list<BigDecimal> */
