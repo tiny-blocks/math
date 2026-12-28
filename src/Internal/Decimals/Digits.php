@@ -38,9 +38,16 @@ final readonly class Digits
 
     public static function tenTo(int $exponent): string
     {
-        $template = '%s%s';
+        return Digits::shifted(places: $exponent, unscaled: self::ONE);
+    }
 
-        return sprintf($template, self::ONE, str_repeat(self::ZERO, $exponent));
+    public static function shifted(int $places, string $unscaled): string
+    {
+        $length = strlen($unscaled);
+
+        return $unscaled === self::ZERO
+            ? self::ZERO
+            : substr_replace(str_repeat(self::ZERO, ($length + $places)), $unscaled, 0, $length);
     }
 
     public static function integral(string|int $value): Digits
@@ -62,13 +69,18 @@ final readonly class Digits
     public static function normalized(string $text): string
     {
         $magnitude = ltrim($text, self::PREFIX);
-        $template = '-%s';
 
         return match (true) {
             $magnitude === ''                   => self::ZERO,
-            str_starts_with($text, self::MINUS) => sprintf($template, $magnitude),
+            str_starts_with($text, self::MINUS) => substr_replace($magnitude, self::MINUS, 0, 0),
             default                             => $magnitude
         };
+    }
+
+    public function fits(Scale $scale): bool
+    {
+        return $this->isZero()
+            || strspn(strrev($this->unscaled), self::ZERO) >= $this->scale->placesFrom(other: $scale);
     }
 
     public function plus(Digits $other): Digits
@@ -109,15 +121,13 @@ final readonly class Digits
 
     public function toInt(): int
     {
-        $calculator = Calculators::active();
-        $isOutside = $calculator->compare(left: $this->unscaled, right: (string)PHP_INT_MAX) > 0
-            || $calculator->compare(left: $this->unscaled, right: (string)PHP_INT_MIN) < 0;
+        $integer = intval($this->unscaled);
 
-        if ($isOutside) {
+        if (strval($integer) !== $this->unscaled) {
             throw IntegerOverflow::becauseValueExceedsIntegerRange(value: $this->unscaled);
         }
 
-        return intval($this->unscaled);
+        return $integer;
     }
 
     public function value(): string
@@ -127,13 +137,9 @@ final readonly class Digits
         }
 
         $padded = str_pad(ltrim($this->unscaled, self::MINUS), ($this->scale->value + 1), self::ZERO, STR_PAD_LEFT);
-        $template = '%s%s';
+        $magnitude = substr_replace($padded, self::POINT, -$this->scale->value, 0);
 
-        return sprintf(
-            $template,
-            $this->isNegative() ? self::MINUS : '',
-            substr_replace($padded, self::POINT, -$this->scale->value, 0)
-        );
+        return $this->isNegative() ? substr_replace($magnitude, self::MINUS, 0, 0) : $magnitude;
     }
 
     public function isEven(): bool
@@ -187,6 +193,22 @@ final readonly class Digits
         );
     }
 
+    public function dividedBy(Scale $scale, Digits $divisor, RoundingMode $roundingMode): Digits
+    {
+        $target = ($scale->value + $divisor->scale->value);
+        $widest = max($target, $this->scale->value);
+        $dividend = $divisor->isNegative() ? $this->negated() : $this;
+
+        return new Digits(
+            scale: $scale,
+            unscaled: new Rounding()->quotient(
+                numerator: $dividend->shiftedBy(places: ($widest - $this->scale->value)),
+                denominator: $divisor->absolute()->shiftedBy(places: ($widest - $target)),
+                roundingMode: $roundingMode
+            )
+        );
+    }
+
     public function remainder(Digits $divisor): Digits
     {
         return new Digits(
@@ -200,24 +222,21 @@ final readonly class Digits
 
     public function shiftedBy(int $places): string
     {
-        $template = '%s%s';
-
-        return $this->isZero()
-            ? self::ZERO
-            : sprintf($template, $this->unscaled, str_repeat(self::ZERO, $places));
+        return Digits::shifted(places: $places, unscaled: $this->unscaled);
     }
 
     public function withScale(Scale $scale, RoundingMode $roundingMode): Digits
     {
-        $shift = $scale->placesFrom(other: $this->scale);
-
         return new Digits(
             scale: $scale,
-            unscaled: new Rounding()->trimmed(
-                value: $this->shiftedBy(places: max(0, $shift)),
-                places: Scale::of(value: max(0, -$shift)),
-                roundingMode: $roundingMode
-            )
+            unscaled: match ($scale->value <=> $this->scale->value) {
+                -1      => new Rounding()->trimmed(
+                    value: $this->unscaled,
+                    places: $this->scale->placesFrom(other: $scale),
+                    roundingMode: $roundingMode
+                ),
+                default => $this->shiftedBy(places: $scale->placesFrom(other: $this->scale))
+            }
         );
     }
 

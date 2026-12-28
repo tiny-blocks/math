@@ -5,19 +5,27 @@ declare(strict_types=1);
 namespace Test\TinyBlocks\Math\Unit;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use TinyBlocks\Math\BigDecimal;
 use TinyBlocks\Math\BigInteger;
 use TinyBlocks\Math\BigRational;
+use TinyBlocks\Math\Calculators;
 use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\ExponentOutOfRange;
 use TinyBlocks\Math\Exceptions\InexactConversion;
 use TinyBlocks\Math\Exceptions\NonTerminatingDecimal;
 use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
+use TinyBlocks\Math\Exceptions\ScaleOutOfRange;
 use TinyBlocks\Math\RoundingMode;
 
 final class BigRationalTest extends TestCase
 {
+    protected function tearDown(): void
+    {
+        Calculators::reset();
+    }
+
     public function testOneThenHoldsOne(): void
     {
         /** @Given nothing but the factory */
@@ -270,6 +278,26 @@ final class BigRationalTest extends TestCase
         $fraction->dividedBy(divisor: BigRational::zero());
     }
 
+    #[RequiresPhpExtension('bcmath')]
+    #[DataProvider('exactDivisionProvider')]
+    public function testToDecimalExactThenAsksForAtMostTwoOperations(string $value, int $operations): void
+    {
+        /** @Given a terminating fraction */
+        $fraction = BigRational::of(value: $value);
+
+        /** @And a backend that records what it is asked for */
+        $calculator = new CountingCalculatorMock();
+
+        /** @And that backend registered for the process */
+        Calculators::register(calculator: $calculator);
+
+        /** @When it is converted without rounding */
+        $fraction->toDecimalExact();
+
+        /** @Then the work does not grow with the number of digits */
+        self::assertSame($operations, $calculator->operations());
+    }
+
     public function testReciprocalWhenFractionIsZeroThenDivisionByZero(): void
     {
         /** @Given a fraction holding zero */
@@ -323,6 +351,29 @@ final class BigRationalTest extends TestCase
         self::assertSame($denominator, $actual->denominator()->toString());
     }
 
+    #[RequiresPhpExtension('bcmath')]
+    #[DataProvider('nativeQuotientProvider')]
+    public function testToFloatWhenBothTermsFitAFloatThenDividesThemOnce(string $value, float $expected): void
+    {
+        /** @Given a fraction whose terms a float holds exactly */
+        $fraction = BigRational::of(value: $value);
+
+        /** @And a backend that records what it is asked for */
+        $calculator = new CountingCalculatorMock();
+
+        /** @And that backend registered for the process */
+        Calculators::register(calculator: $calculator);
+
+        /** @When it is converted to a float */
+        $actual = $fraction->toFloat();
+
+        /** @Then the result is the native quotient of the two terms */
+        self::assertSame($expected, $actual);
+
+        /** @And the backend is not asked for anything */
+        self::assertSame(0, $calculator->operations());
+    }
+
     public function testOfFractionWhenDenominatorIsZeroThenDivisionByZero(): void
     {
         /** @Given a numerator */
@@ -363,6 +414,19 @@ final class BigRationalTest extends TestCase
         BigRational::of(value: $value);
     }
 
+    #[DataProvider('missingTermProvider')]
+    public function testOfWhenATermIsMissingThenTheFailureNamesTheWholeLiteral(string $value, string $message): void
+    {
+        /** @Given a literal where a term is missing */
+
+        /** @Then a failure naming the literal as it was given is raised */
+        $this->expectException(NumberNotWellFormed::class);
+        $this->expectExceptionMessage($message);
+
+        /** @When a fraction is created from it */
+        BigRational::of(value: $value);
+    }
+
     public function testToBigIntegerWhenDenominatorIsOneThenReturnsTheNumerator(): void
     {
         /** @Given a fraction that reduces to a whole number */
@@ -385,6 +449,22 @@ final class BigRationalTest extends TestCase
 
         /** @When it is converted to an integer */
         $fraction->toBigInteger();
+    }
+
+    #[RequiresPhpExtension('bcmath')]
+    public function testOfWhenTheFractionIsAlreadyInLowestTermsThenOnlyReducesOnce(): void
+    {
+        /** @Given a backend that records what it is asked for */
+        $calculator = new CountingCalculatorMock();
+
+        /** @And that backend registered for the process */
+        Calculators::register(calculator: $calculator);
+
+        /** @When a fraction that cannot be reduced is read */
+        BigRational::of(value: '355/113');
+
+        /** @Then a single operation is enough */
+        self::assertSame(1, $calculator->operations());
     }
 
     public function testToDecimalExactWhenExpansionRepeatsThenNonTerminatingDecimal(): void
@@ -412,6 +492,18 @@ final class BigRationalTest extends TestCase
         $fraction->power(exponent: -2);
     }
 
+    public function testToDecimalExactWhenTheScaleIsTheLargestSupportedThenItIsAccepted(): void
+    {
+        /** @Given a terminating fraction that needs as many digits as the largest scale */
+        $fraction = BigRational::of(value: '1/2')->power(exponent: 10000);
+
+        /** @When it is converted without rounding */
+        $actual = $fraction->toDecimalExact();
+
+        /** @Then the boundary itself is accepted */
+        self::assertSame(10000, $actual->scale());
+    }
+
     public function testPowerWhenExponentExceedsTheMagnitudeCeilingThenExponentOutOfRange(): void
     {
         /** @Given a fraction holding zero */
@@ -423,6 +515,18 @@ final class BigRationalTest extends TestCase
 
         /** @When it is raised to a negative exponent beyond the supported magnitude */
         $fraction->power(exponent: -2147483648);
+    }
+
+    public function testToDecimalWhenTheBackendRefusesASignedZeroThenTheFractionIsRounded(): void
+    {
+        /** @Given a backend that refuses an operand with a leading zero or a signed zero */
+        Calculators::register(calculator: new CanonicalCalculatorMock());
+
+        /** @When a negative fraction smaller than one unit is rounded away from zero */
+        $actual = BigRational::of(value: '-1/300')->toDecimal(scale: 2, rounding: RoundingMode::Up);
+
+        /** @Then the sign survives in the unit it is rounded to */
+        self::assertSame('-0.01', $actual->toString());
     }
 
     public function testPowerWhenExponentIsAtTheNegativeMagnitudeLimitThenTheBoundIsCleared(): void
@@ -437,6 +541,20 @@ final class BigRationalTest extends TestCase
         $fraction->power(exponent: -2147483647);
     }
 
+    #[DataProvider('beyondTheScaleProvider')]
+    public function testToDecimalExactWhenTheScaleIsBeyondTheSupportedRangeThenScaleOutOfRange(string $base): void
+    {
+        /** @Given a terminating fraction that needs one digit more than the largest scale */
+        $fraction = BigRational::of(value: $base)->power(exponent: 10001);
+
+        /** @Then a failure naming the scale it needs is raised */
+        $this->expectException(ScaleOutOfRange::class);
+        $this->expectExceptionMessage('Scale must be between 0 and 10000, got <10001>.');
+
+        /** @When it is converted without rounding */
+        $fraction->toDecimalExact();
+    }
+
     public function testHasTerminatingDecimalWhenTheScaleIsBeyondTheSupportedRangeThenStillAnswers(): void
     {
         /** @Given a terminating fraction that needs more digits than the largest scale */
@@ -447,6 +565,25 @@ final class BigRationalTest extends TestCase
 
         /** @Then the answer does not depend on the supported scale */
         self::assertTrue($actual);
+    }
+
+    #[RequiresPhpExtension('bcmath')]
+    public function testHasTerminatingDecimalWhenTheLastDigitSharesNoFactorWithTenThenAnswersAtOnce(): void
+    {
+        /** @Given a fraction whose denominator is divisible by neither two nor five */
+        $fraction = BigRational::of(value: '1/111');
+
+        /** @And a backend that records what it is asked for */
+        $calculator = new CountingCalculatorMock();
+
+        /** @And that backend registered for the process */
+        Calculators::register(calculator: $calculator);
+
+        /** @When the question is asked */
+        $fraction->hasTerminatingDecimal();
+
+        /** @Then the backend is not asked for anything */
+        self::assertSame(0, $calculator->operations());
     }
 
     public function testToDecimalExactWhenExpansionRepeatsPastTheLargestScaleThenNonTerminatingDecimal(): void
@@ -607,6 +744,14 @@ final class BigRationalTest extends TestCase
         ];
     }
 
+    public static function missingTermProvider(): array
+    {
+        return [
+            'Numerator'   => ['value' => '/2', 'message' => 'Value </2> is not a well-formed number.'],
+            'Denominator' => ['value' => '1/', 'message' => 'Value <1/> is not a well-formed number.']
+        ];
+    }
+
     public static function terminatingProvider(): array
     {
         return [
@@ -632,7 +777,41 @@ final class BigRationalTest extends TestCase
             'Hundredths' => ['value' => '1/100', 'expected' => '0.01'],
             'Twentieths' => ['value' => '1/20', 'expected' => '0.05'],
             'Integer'    => ['value' => '3', 'expected' => '3'],
-            'Zero'       => ['value' => '0', 'expected' => '0']
+            'Zero'       => ['value' => '0', 'expected' => '0'],
+            'Negative'   => ['value' => '-7/20', 'expected' => '-0.35'],
+            'Tens'       => ['value' => '100/1', 'expected' => '100'],
+            'Millionths' => ['value' => '7/1000000', 'expected' => '0.000007'],
+            'Above one'  => ['value' => '2500/8', 'expected' => '312.5']
+        ];
+    }
+
+    public static function exactDivisionProvider(): array
+    {
+        return [
+            'Integer'      => ['value' => '3', 'operations' => 0],
+            'Twentieths'   => ['value' => '7/20', 'operations' => 2],
+            'Power of ten' => ['value' => '7/1000000', 'operations' => 0],
+            'Power of two' => ['value' => '1/1267650600228229401496703205376', 'operations' => 2]
+        ];
+    }
+
+    public static function beyondTheScaleProvider(): array
+    {
+        return [
+            'Powers of two' => ['base' => '1/2'],
+            'Powers of ten' => ['base' => '1/10']
+        ];
+    }
+
+    public static function nativeQuotientProvider(): array
+    {
+        return [
+            'Zero'           => ['value' => '0', 'expected' => 0.0],
+            'Negative'       => ['value' => '-355/113', 'expected' => (-355 / 113)],
+            'Fifteen digits' => [
+                'value'    => '100000000000001/300000000000007',
+                'expected' => (100000000000001 / 300000000000007)
+            ]
         ];
     }
 

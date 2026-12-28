@@ -19,9 +19,10 @@ use TinyBlocks\Math\Exceptions\NegativeRoot;
  * <p>Every operand is a plain decimal integer string: optional leading <code>-</code>, then digits,
  * with no leading zero and no decimal point. Implementations may assume that shape.</p>
  *
- * <p>An operand the contract forbids is refused rather than answered, so the shipped backends are
- * indistinguishable on every input, valid or not. This is the only validation an implementation
- * owes: scale, range and shape are settled before a value reaches here.</p>
+ * <p>An implementation refuses a zero divisor, a negative exponent and a negative radicand, with the
+ * exceptions named below. This is the only validation it owes, because scale, range and shape are
+ * settled before a value reaches here. An operand outside the described shape has no defined
+ * result.</p>
  */
 interface Calculator
 {

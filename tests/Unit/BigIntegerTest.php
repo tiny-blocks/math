@@ -816,7 +816,42 @@ final class BigIntegerTest extends TestCase
             'Binary'            => ['base' => 2, 'text' => '11111111', 'value' => '255'],
             'Hexadecimal'       => ['base' => 16, 'text' => 'ff', 'value' => '255'],
             'Base thirty-six'   => ['base' => 36, 'text' => 'zz', 'value' => '1295'],
-            'Negative in hex'   => ['base' => 16, 'text' => '-ff', 'value' => '-255']
+            'Negative in hex'   => ['base' => 16, 'text' => '-ff', 'value' => '-255'],
+            'Identifier'        => [
+                'base'  => 16,
+                'text'  => 'f81d4fae7dec11d0a76500a0c91e6bf6',
+                'value' => '329800735698586629295641978511506172918'
+            ],
+            'Long binary'       => [
+                'base'  => 2,
+                'text'  => '10011100100001110010101111100110010010010011101001000000111111100111101111111111',
+                'value' => '739182645073918264507391'
+            ],
+            'Long decimal'      => [
+                'base'  => 10,
+                'text'  => '739182645073918264507391826450',
+                'value' => '739182645073918264507391826450'
+            ],
+            'Long negative'     => [
+                'base'  => 36,
+                'text'  => '-16o10t1jfio9g4nd1b0zeqcu',
+                'value' => '-739182645073918264507391826450739182'
+            ],
+            'Eighteen digits'   => [
+                'base'  => 36,
+                'text'  => 'rcn1hssighs',
+                'value' => '100000000000000000'
+            ],
+            'Nineteen digits'   => [
+                'base'  => 36,
+                'text'  => '7lieexzx4kxs',
+                'value' => '1000000000000000000'
+            ],
+            'Zeros inside'      => [
+                'base'  => 16,
+                'text'  => '1000000000000000000000000000005',
+                'value' => '1329227995784915872903807060280344581'
+            ]
         ];
     }
 }

@@ -16,6 +16,13 @@ use JsonSerializable;
  * not equal because the scales differ. Java documents this trap three times because it exposes
  * only one of the two under an ambiguous name.</p>
  *
+ * <p>Do not use <code>&lt;</code>, <code>&gt;</code>, <code>max()</code>, <code>min()</code> or
+ * <code>sort()</code> on these objects: PHP compares their inner fields and gives wrong answers
+ * without a warning.</p>
+ *
+ * <p>Do not compare them with a text through <code>==</code> either: PHP reads both sides as floats
+ * when they look like numbers, so <code>0.10000000000000000001</code> is equal to <code>'0.1'</code>.</p>
+ *
  * <p>Serialization is a JSON string rather than a JSON number, because a JSON number is read back
  * as an IEEE-754 double and would discard exactly what this library preserves.</p>
  */

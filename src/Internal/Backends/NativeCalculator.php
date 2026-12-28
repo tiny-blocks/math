@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TinyBlocks\Math\Internal\Backends;
 
+use DivisionByZeroError;
 use TinyBlocks\Math\Calculator;
 use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\NegativeExponent;
@@ -11,30 +12,17 @@ use TinyBlocks\Math\Exceptions\NegativeRoot;
 
 final readonly class NativeCalculator implements Calculator
 {
-    private const int ONE = 1;
     private const string ZERO = '0';
-    private const string MINUS = '-';
-    private const string SET_BIT = '1';
+    private const int WIDE_LENGTH = 19;
     private const int REQUIRED_INTEGER_SIZE = 8;
 
     public function add(string $left, string $right): string
     {
-        $augend = Signed::of(value: $left);
-        $addend = Signed::of(value: $right);
-
-        if ($augend->isNegative === $addend->isNegative) {
-            return $this->signed(
-                magnitude: $augend->magnitude->plus(other: $addend->magnitude),
-                isNegative: $augend->isNegative
-            );
+        if (max(strlen($left), strlen($right)) >= self::WIDE_LENGTH) {
+            return Signed::of(value: $left)->plus(other: Signed::of(value: $right))->toText();
         }
 
-        $difference = $augend->magnitude->differenceFrom(other: $addend->magnitude);
-
-        return $this->signed(
-            magnitude: $difference->magnitude,
-            isNegative: $difference->isNegative ? $addend->isNegative : $augend->isNegative
-        );
+        return strval((intval($left) + intval($right)));
     }
 
     public function power(string $base, int $exponent): string
@@ -43,104 +31,75 @@ final readonly class NativeCalculator implements Calculator
             throw NegativeExponent::becauseExponentIsNegative(exponent: $exponent);
         }
 
-        $power = (string)self::ONE;
-
-        foreach (str_split(decbin($exponent)) as $bit) {
-            $squared = $this->multiply(left: $power, right: $power);
-            $power = $bit === self::SET_BIT ? $this->multiply(left: $squared, right: $base) : $squared;
+        if ((strlen($base) * $exponent) >= self::WIDE_LENGTH) {
+            return Signed::of(value: $base)->power(exponent: $exponent)->toText();
         }
 
-        return $power;
-    }
-
-    private function signed(Magnitude $magnitude, bool $isNegative): string
-    {
-        if ($magnitude->isZero()) {
-            return self::ZERO;
-        }
-
-        $template = '%s%s';
-
-        return sprintf($template, $isNegative ? self::MINUS : '', $magnitude->toText());
+        return strval((intval($base) ** $exponent));
     }
 
     public function compare(string $left, string $right): int
     {
-        $first = Signed::of(value: $left);
-        $second = Signed::of(value: $right);
-
-        if ($first->isNegative !== $second->isNegative) {
-            return $first->isNegative ? (0 - self::ONE) : self::ONE;
+        if (max(strlen($left), strlen($right)) >= self::WIDE_LENGTH) {
+            return Signed::of(value: $left)->compareTo(other: Signed::of(value: $right));
         }
 
-        $order = $first->magnitude->compareTo(other: $second->magnitude);
-
-        return $first->isNegative ? (0 - $order) : $order;
-    }
-
-    private function nonZero(string $numerator, string $denominator): Signed
-    {
-        $divisor = Signed::of(value: $denominator);
-
-        if ($divisor->magnitude->isZero()) {
-            throw DivisionByZero::becauseDivisorIsZero(dividend: $numerator);
-        }
-
-        return $divisor;
+        return (intval($left) <=> intval($right));
     }
 
     public function multiply(string $left, string $right): string
     {
-        $multiplicand = Signed::of(value: $left);
-        $multiplier = Signed::of(value: $right);
+        if ((strlen($left) + strlen($right)) >= self::WIDE_LENGTH) {
+            return Signed::of(value: $left)->multipliedBy(other: Signed::of(value: $right))->toText();
+        }
 
-        return $this->signed(
-            magnitude: $multiplicand->magnitude->multipliedBy(other: $multiplier->magnitude),
-            isNegative: $multiplicand->isNegative !== $multiplier->isNegative
-        );
+        return strval((intval($left) * intval($right)));
     }
 
     public function quotient(string $numerator, string $denominator): string
     {
-        $dividend = Signed::of(value: $numerator);
-        $divisor = $this->nonZero(numerator: $numerator, denominator: $denominator);
-
-        return $this->signed(
-            magnitude: $dividend->magnitude->dividedBy(divisor: $divisor->magnitude)->quotient,
-            isNegative: $dividend->isNegative !== $divisor->isNegative
-        );
+        try {
+            return max(strlen($numerator), strlen($denominator)) >= self::WIDE_LENGTH
+                ? Signed::of(value: $numerator)->quotientBy(divisor: Signed::of(value: $denominator))->toText()
+                : strval(intdiv(intval($numerator), intval($denominator)));
+        } catch (DivisionByZeroError) {
+            throw DivisionByZero::becauseDivisorIsZero(dividend: $numerator);
+        }
     }
 
     public function subtract(string $minuend, string $subtrahend): string
     {
-        $template = '-%s';
-        $negated = str_starts_with($subtrahend, self::MINUS)
-            ? ltrim($subtrahend, self::MINUS)
-            : sprintf($template, $subtrahend);
+        if (max(strlen($minuend), strlen($subtrahend)) >= self::WIDE_LENGTH) {
+            return Signed::of(value: $minuend)->plus(other: Signed::of(value: $subtrahend)->negated())->toText();
+        }
 
-        return $this->add(left: $minuend, right: $negated);
+        return strval((intval($minuend) - intval($subtrahend)));
     }
 
     public function remainder(string $numerator, string $denominator): string
     {
-        $dividend = Signed::of(value: $numerator);
-        $divisor = $this->nonZero(numerator: $numerator, denominator: $denominator);
-
-        return $this->signed(
-            magnitude: $dividend->magnitude->dividedBy(divisor: $divisor->magnitude)->remainder,
-            isNegative: $dividend->isNegative
-        );
+        try {
+            return max(strlen($numerator), strlen($denominator)) >= self::WIDE_LENGTH
+                ? Signed::of(value: $numerator)->remainderBy(divisor: Signed::of(value: $denominator))->toText()
+                : strval((intval($numerator) % intval($denominator)));
+        } catch (DivisionByZeroError) {
+            throw DivisionByZero::becauseDivisorIsZero(dividend: $numerator);
+        }
     }
 
     public function squareRoot(string $radicand): string
     {
-        $signedRadicand = Signed::of(value: $radicand);
-
-        if ($signedRadicand->isNegative) {
+        if ($this->compare(left: $radicand, right: self::ZERO) < 0) {
             throw NegativeRoot::becauseRadicandIsNegative(radicand: $radicand);
         }
 
-        return $signedRadicand->magnitude->squareRoot()->toText();
+        if (strlen($radicand) >= self::WIDE_LENGTH) {
+            return Signed::of(value: $radicand)->squareRoot()->toText();
+        }
+
+        $root = intval(sqrt(floatval($radicand)));
+
+        return strval(($root - intval(($root ** 2) > intval($radicand))));
     }
 
     public function isAvailable(): bool

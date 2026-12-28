@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use TinyBlocks\Math\BigDecimal;
+use TinyBlocks\Math\BigDecimals;
 use TinyBlocks\Math\Calculators;
 use TinyBlocks\Math\Exceptions\CalculatorNotAvailable;
 use TinyBlocks\Math\Internal\Backends\BcMathCalculator;
@@ -97,5 +98,21 @@ final class CalculatorsTest extends TestCase
 
         /** @Then the resolved backend is in use again */
         self::assertInstanceOf(BcMathCalculator::class, Calculators::active());
+    }
+
+    public function testAllocateWhenTheRemainderOfTheBackendIsNeverNegativeThenTheTotalIsKept(): void
+    {
+        /** @Given a registered backend whose remainder is never negative */
+        Calculators::register(calculator: new EuclideanCalculatorMock());
+
+        /** @And a negative amount that three parts cannot share exactly */
+        $amount = BigDecimal::of(value: '-100.00');
+
+        /** @When the amount is allocated in three equal parts */
+        $actual = $amount->allocate(scale: 2, weights: BigDecimals::of(1, 1, 1));
+
+        /** @Then the parts differ by one cent at most and no cent is lost */
+        self::assertSame(['-33.33', '-33.33', '-33.34'], $actual->jsonSerialize());
+        self::assertSame('-100.00', $actual->sum()->toString());
     }
 }

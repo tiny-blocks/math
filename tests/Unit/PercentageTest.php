@@ -44,6 +44,19 @@ final class PercentageTest extends TestCase
         self::assertSame($decreased, $actual->decrease(amount: BigDecimal::of(value: $amount))->toString());
     }
 
+    #[DataProvider('comparisonProvider')]
+    public function testCompareToThenIgnoresTheScale(string $value, string $other, int $expected): void
+    {
+        /** @Given a percentage literal */
+        $rate = Percentage::of(value: $value);
+
+        /** @When it is compared with another */
+        $actual = $rate->compareTo(other: Percentage::of(value: $other));
+
+        /** @Then the sign tells which rate is larger, and the scale plays no part */
+        self::assertSame($expected, ($actual <=> 0));
+    }
+
     public function testToRatioThenReducesToLowestTerms(): void
     {
         /** @Given a quarter expressed as a percentage */

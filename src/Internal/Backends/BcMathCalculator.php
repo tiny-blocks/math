@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TinyBlocks\Math\Internal\Backends;
 
+use DivisionByZeroError;
 use TinyBlocks\Math\Calculator;
 use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\NegativeExponent;
@@ -35,15 +36,6 @@ final readonly class BcMathCalculator implements Calculator
         return bccomp($left, $right, self::EXACT_SCALE);
     }
 
-    private function nonZero(string $numerator, string $denominator): string
-    {
-        if (ltrim($denominator, self::SIGNED_ZERO) === '') {
-            throw DivisionByZero::becauseDivisorIsZero(dividend: $numerator);
-        }
-
-        return $denominator;
-    }
-
     public function multiply(string $left, string $right): string
     {
         return bcmul($left, $right, self::EXACT_SCALE);
@@ -51,7 +43,11 @@ final readonly class BcMathCalculator implements Calculator
 
     public function quotient(string $numerator, string $denominator): string
     {
-        return bcdiv($numerator, $this->nonZero(numerator: $numerator, denominator: $denominator), self::EXACT_SCALE);
+        try {
+            return bcdiv($numerator, $denominator, self::EXACT_SCALE);
+        } catch (DivisionByZeroError) {
+            throw DivisionByZero::becauseDivisorIsZero(dividend: $numerator);
+        }
     }
 
     public function subtract(string $minuend, string $subtrahend): string
@@ -61,7 +57,11 @@ final readonly class BcMathCalculator implements Calculator
 
     public function remainder(string $numerator, string $denominator): string
     {
-        return bcmod($numerator, $this->nonZero(numerator: $numerator, denominator: $denominator), self::EXACT_SCALE);
+        try {
+            return bcmod($numerator, $denominator, self::EXACT_SCALE);
+        } catch (DivisionByZeroError) {
+            throw DivisionByZero::becauseDivisorIsZero(dividend: $numerator);
+        }
     }
 
     public function squareRoot(string $radicand): string

@@ -10,6 +10,7 @@ use JsonSerializable;
 use TinyBlocks\Mapper\Factory;
 use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
 use TinyBlocks\Math\Exceptions\ScaleOutOfRange;
+use TinyBlocks\Math\Internal\StructuralHash;
 use Traversable;
 
 /**
@@ -24,6 +25,8 @@ use Traversable;
 #[Factory(method: 'from')]
 final readonly class BigDecimals implements Countable, IteratorAggregate, JsonSerializable
 {
+    private const string SEPARATOR = ',';
+
     /** @var list<BigDecimal> */
     private array $values;
 
@@ -34,6 +37,9 @@ final readonly class BigDecimals implements Countable, IteratorAggregate, JsonSe
 
     /**
      * Creates a BigDecimals from decimal literals.
+     *
+     * <p>Without strict types PHP cuts a float to an integer before the library sees it, so
+     * <code>19.99</code> becomes <code>19</code>.</p>
      *
      * @param string|int ...$values The literals to read, in order.
      * @return BigDecimals The created collection.
@@ -94,6 +100,38 @@ final readonly class BigDecimals implements Countable, IteratorAggregate, JsonSe
     public function count(): int
     {
         return count($this->values);
+    }
+
+    /**
+     * Tells whether this collection holds the same decimals as another collection, in the same order.
+     *
+     * <p>Structural equality, decimal by decimal, as in <code>{@see BigDecimal::equals()}</code>. The
+     * scale counts, so <code>1.0</code> does not equal <code>1.00</code>.</p>
+     *
+     * @param BigDecimals $other The collection to compare against.
+     * @return bool True when both hold equal decimals at every position.
+     */
+    public function equals(BigDecimals $other): bool
+    {
+        return count($other->values) === count($this->values) && array_all(
+            $this->values,
+            static fn(BigDecimal $value, int $position): bool => $value->equals(other: $other->values[$position])
+        );
+    }
+
+    /**
+     * Returns a deterministic hash of this collection.
+     *
+     * <p>Agrees with <code>{@see BigDecimals::equals()}</code>, so two equal collections share a hash.</p>
+     *
+     * @return string The structural hash.
+     */
+    public function hashCode(): string
+    {
+        return new StructuralHash()->of(
+            type: BigDecimals::class,
+            representation: implode(self::SEPARATOR, $this->jsonSerialize())
+        );
     }
 
     /**

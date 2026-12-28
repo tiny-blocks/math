@@ -9,6 +9,8 @@ use TinyBlocks\Math\Calculators;
 final readonly class Share
 {
     private const string ONE = '1';
+    private const string ZERO = '0';
+    private const string MINUS = '-';
 
     private function __construct(public string $floor, public string $remainder)
     {
@@ -17,33 +19,25 @@ final readonly class Share
     public static function of(string $total, string $numerator): Share
     {
         $calculator = Calculators::active();
-        $modulo = $calculator->remainder(
-            numerator: $calculator->add(
-                left: $calculator->remainder(numerator: $numerator, denominator: $total),
-                right: $total
-            ),
-            denominator: $total
+        $floor = $calculator->quotient(numerator: $numerator, denominator: $total);
+        $remainder = $calculator->subtract(
+            minuend: $numerator,
+            subtrahend: $calculator->multiply(left: $floor, right: $total)
         );
 
+        if (str_starts_with($remainder, self::MINUS)) {
+            $floor = $calculator->subtract(minuend: $floor, subtrahend: self::ONE);
+            $remainder = $calculator->add(left: $remainder, right: $total);
+        }
+
         return new Share(
-            floor: $calculator->quotient(
-                numerator: $calculator->subtract(minuend: $numerator, subtrahend: $modulo),
-                denominator: $total
-            ),
-            remainder: $modulo
+            floor: $floor,
+            remainder: str_pad($remainder, strlen($total), self::ZERO, STR_PAD_LEFT)
         );
     }
 
-    public function incremented(): Share
+    public function raised(): string
     {
-        return new Share(
-            floor: Calculators::active()->add(left: $this->floor, right: self::ONE),
-            remainder: $this->remainder
-        );
-    }
-
-    public function byLargestRemainder(Share $other): int
-    {
-        return Calculators::active()->compare(left: $other->remainder, right: $this->remainder);
+        return Calculators::active()->add(left: $this->floor, right: self::ONE);
     }
 }

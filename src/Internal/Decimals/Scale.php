@@ -40,7 +40,7 @@ final readonly class Scale
 
     public function greatest(Scale $other): Scale
     {
-        return new Scale(value: max($this->value, $other->value));
+        return max($this, $other);
     }
 
     public function placesFrom(Scale $other): int

@@ -20,6 +20,7 @@ use TinyBlocks\Math\Exceptions\NegativeExponent;
 use TinyBlocks\Math\Exceptions\NegativeRoot;
 use TinyBlocks\Math\Exceptions\NegativeWeight;
 use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
+use TinyBlocks\Math\Exceptions\PartsOutOfRange;
 use TinyBlocks\Math\Exceptions\ScaleOutOfRange;
 use TinyBlocks\Math\Number;
 use TinyBlocks\Math\RoundingMode;
@@ -100,6 +101,21 @@ final class BigDecimalTest extends TestCase
 
         /** @Then it is a JSON string so the trailing zero survives */
         self::assertSame('"1.50"', $actual);
+    }
+
+    #[DataProvider('splitProvider')]
+    public function testSplitThenHandsTheLargerPartsFirst(string $amount, int $parts, array $expected): void
+    {
+        /** @Given an amount, the number of parts, and the expected parts */
+
+        /** @When the amount is split at scale two */
+        $actual = BigDecimal::of(value: $amount)->split(parts: $parts, scale: 2);
+
+        /** @Then the parts match, the larger ones first */
+        self::assertSame(
+            $expected,
+            array_map(static fn(BigDecimal $part): string => $part->toString(), $actual->all())
+        );
     }
 
     #[DataProvider('roundingProvider')]
@@ -241,6 +257,28 @@ final class BigDecimalTest extends TestCase
         self::assertSame($expected, $actual->toString());
     }
 
+    #[DataProvider('dividedToScaleProvider')]
+    public function testDividedToScaleThenRoundsTheExactQuotient(
+        string $dividend,
+        string $divisor,
+        int $scale,
+        RoundingMode $rounding,
+        string $expected
+    ): void {
+        /** @Given a dividend, a divisor, a scale, and a rounding mode */
+        $amount = BigDecimal::of(value: $dividend);
+
+        /** @When the dividend is divided at that scale */
+        $actual = $amount->dividedToScale(
+            scale: $scale,
+            divisor: BigDecimal::of(value: $divisor),
+            rounding: $rounding
+        );
+
+        /** @Then the quotient is rounded once, at the requested scale */
+        self::assertSame($expected, $actual->toString());
+    }
+
     public function testHashCodeWhenScalesDifferThenHashesDiffer(): void
     {
         /** @Given a decimal at scale one */
@@ -299,6 +337,20 @@ final class BigDecimalTest extends TestCase
         self::assertSame($product, $actual->multipliedBy(multiplier: BigDecimal::of(value: $right))->toString());
     }
 
+    #[DataProvider('outOfRangePartsProvider')]
+    public function testSplitWhenThereIsNoPartThenPartsOutOfRange(int $parts, string $message): void
+    {
+        /** @Given a decimal */
+        $amount = BigDecimal::of(value: '100.00');
+
+        /** @Then a failure naming the rejected number of parts is raised */
+        $this->expectException(PartsOutOfRange::class);
+        $this->expectExceptionMessage($message);
+
+        /** @When it is split into fewer than one part */
+        $amount->split(parts: $parts, scale: 2);
+    }
+
     public function testAllocateWhenAWeightIsZeroThenThatPartIsZero(): void
     {
         /** @Given an amount */
@@ -324,7 +376,7 @@ final class BigDecimalTest extends TestCase
 
         /** @Then a failure naming the dividend is raised */
         $this->expectException(DivisionByZero::class);
-        $this->expectExceptionMessage('Cannot divide <1> by zero.');
+        $this->expectExceptionMessage('Cannot divide <1.00> by zero.');
 
         /** @When it is divided by zero */
         $amount->dividedBy(divisor: BigDecimal::zero());
@@ -385,6 +437,21 @@ final class BigDecimalTest extends TestCase
         $amount->power(exponent: 2147483647);
     }
 
+    #[DataProvider('exactScaleProvider')]
+    public function testToScaleExactWhenNoDigitIsLostThenKeepsTheValue(
+        string $value,
+        int $scale,
+        string $expected
+    ): void {
+        /** @Given a decimal and a scale that holds every digit of it */
+
+        /** @When it is taken to that scale without rounding */
+        $actual = BigDecimal::of(value: $value)->toScaleExact(scale: $scale);
+
+        /** @Then the value is the same, written at that scale */
+        self::assertSame($expected, $actual->toString());
+    }
+
     public function testAllocateWhenAWeightIsNegativeThenNegativeWeight(): void
     {
         /** @Given an amount */
@@ -425,6 +492,18 @@ final class BigDecimalTest extends TestCase
         $amount->power(exponent: -1);
     }
 
+    #[DataProvider('wholeProvider')]
+    public function testToBigIntegerWhenFractionalPartIsZeroThenDropsIt(string $value, string $expected): void
+    {
+        /** @Given a decimal whose fractional digits are all zero */
+
+        /** @When it is converted to an integer */
+        $actual = BigDecimal::of(value: $value)->toBigInteger();
+
+        /** @Then only the digits before the decimal point stay */
+        self::assertSame($expected, $actual->toString());
+    }
+
     #[DataProvider('allocationProvider')]
     public function testAllocateThenHandsLeftoversToTheLargestRemainders(
         string $amount,
@@ -459,6 +538,19 @@ final class BigDecimalTest extends TestCase
 
         /** @Then the comparison crosses the type boundary */
         self::assertSame($expected, $actual);
+    }
+
+    public function testDividedToScaleWhenDivisorIsZeroThenDivisionByZero(): void
+    {
+        /** @Given a decimal */
+        $amount = BigDecimal::of(value: '19.90');
+
+        /** @Then a failure naming the dividend is raised */
+        $this->expectException(DivisionByZero::class);
+        $this->expectExceptionMessage('Cannot divide <19.90> by zero.');
+
+        /** @When it is divided by zero */
+        $amount->dividedToScale(scale: 2, divisor: BigDecimal::zero(), rounding: RoundingMode::HalfEven);
     }
 
     #[DataProvider('partsProvider')]
@@ -526,6 +618,18 @@ final class BigDecimalTest extends TestCase
         BigDecimal::fromFloat(value: $value);
     }
 
+    public function testToScaleWhenScaleIsTheSameThenReturnsTheSameInstance(): void
+    {
+        /** @Given a decimal with two fractional digits */
+        $amount = BigDecimal::of(value: '19.90');
+
+        /** @When it is taken to the scale it already has */
+        $actual = $amount->toScale(scale: 2, rounding: RoundingMode::HalfEven);
+
+        /** @Then the same instance is returned */
+        self::assertSame($amount, $actual);
+    }
+
     #[DataProvider('digitsProvider')]
     #[RequiresPhpExtension('bcmath')]
     public function testCompareToWhenTheOtherHoldsDigitsThenOnlyComparesOnce(Number $other): void
@@ -541,6 +645,18 @@ final class BigDecimalTest extends TestCase
 
         /** @Then a single operation is enough */
         self::assertSame(1, $calculator->operations());
+    }
+
+    public function testDividedToScaleWhenScaleIsNegativeThenScaleOutOfRange(): void
+    {
+        /** @Given a decimal */
+        $amount = BigDecimal::of(value: '19.90');
+
+        /** @Then a failure describing the supported range is raised */
+        $this->expectException(ScaleOutOfRange::class);
+
+        /** @When it is divided at a negative scale */
+        $amount->dividedToScale(scale: -1, divisor: BigDecimal::of(value: 3), rounding: RoundingMode::HalfEven);
     }
 
     public function testFromFloatWhenValueIsNotFiniteThenNumberNotWellFormed(): void
@@ -588,6 +704,18 @@ final class BigDecimalTest extends TestCase
         self::assertSame('0.30000000000000004', $actual->toString());
     }
 
+    public function testSplitWhenAmountDoesNotFitTheScaleThenInexactConversion(): void
+    {
+        /** @Given an amount with more digits than the scale of the parts */
+        $amount = BigDecimal::of(value: '10.005');
+
+        /** @Then a failure describing the discarded digits is raised */
+        $this->expectException(InexactConversion::class);
+
+        /** @When the amount is split */
+        $amount->split(parts: 3, scale: 2);
+    }
+
     public function testToScaleExactWhenDigitsWouldBeLostThenInexactConversion(): void
     {
         /** @Given a decimal with three fractional digits */
@@ -614,6 +742,21 @@ final class BigDecimalTest extends TestCase
 
         /** @Then the parts still sum back to the amount */
         self::assertSame('-100.00', $actual->sum()->toString());
+    }
+
+    public function testOfWhenExponentIsPaddedWithZerosThenTheLiteralIsAccepted(): void
+    {
+        /** @Given a notation with a small exponent */
+        $template = '5e%s';
+
+        /** @And a literal in that notation whose exponent carries hundreds of leading zeros */
+        $value = sprintf($template, str_pad('2', 400, '0', STR_PAD_LEFT));
+
+        /** @When a decimal is created from it */
+        $actual = BigDecimal::of(value: $value);
+
+        /** @Then the zeros do not count */
+        self::assertSame('500', $actual->toString());
     }
 
     public function testToFloatWhenValueExceedsTheFloatRangeThenIntegerOverflow(): void
@@ -682,6 +825,18 @@ final class BigDecimalTest extends TestCase
         self::assertSame(10001, strlen($actual->toString()));
     }
 
+    #[DataProvider('unrepresentableExponentProvider')]
+    public function testOfWhenExponentIsBeyondTheNativeFloatThenNumberNotWellFormed(string $value): void
+    {
+        /** @Given a literal whose exponent no native number holds */
+
+        /** @Then a failure describing the malformed literal is raised */
+        $this->expectException(NumberNotWellFormed::class);
+
+        /** @When a decimal is created from it */
+        BigDecimal::of(value: $value);
+    }
+
     public function testToBigIntegerWhenFractionalPartIsNotZeroThenInexactConversion(): void
     {
         /** @Given a decimal with a non-zero fractional part */
@@ -706,6 +861,22 @@ final class BigDecimalTest extends TestCase
         self::assertSame($scale, $actual);
     }
 
+    #[DataProvider('canonicalRoundingProvider')]
+    public function testToScaleWhenTheBackendRefusesLeadingZerosThenTheAmountIsRounded(
+        string $value,
+        RoundingMode $rounding,
+        string $expected
+    ): void {
+        /** @Given a backend that refuses an operand with a leading zero or a signed zero */
+        Calculators::register(calculator: new CanonicalCalculatorMock());
+
+        /** @When a decimal is taken to scale two */
+        $actual = BigDecimal::of(value: $value)->toScale(scale: 2, rounding: $rounding);
+
+        /** @Then the amount is rounded by the mode */
+        self::assertSame($expected, $actual->toString());
+    }
+
     public function testPowerWhenExponentExceedsTheMagnitudeCeilingThenExponentOutOfRange(): void
     {
         /** @Given a decimal carrying a fractional digit */
@@ -717,6 +888,18 @@ final class BigDecimalTest extends TestCase
 
         /** @When it is raised to an exponent beyond the supported magnitude */
         $amount->power(exponent: 2147483648);
+    }
+
+    public function testDividedToScaleWhenTheScalesSumBeyondTheLimitThenTheQuotientIsExact(): void
+    {
+        /** @Given a divisor whose scale and the requested scale sum beyond the supported range */
+        $divisor = BigDecimal::of(value: '1e-6000');
+
+        /** @When one is divided by it */
+        $actual = BigDecimal::one()->dividedToScale(scale: 6000, divisor: $divisor, rounding: RoundingMode::HalfEven);
+
+        /** @Then the quotient is ten raised to the scale of the divisor */
+        self::assertTrue($actual->isEqualTo(other: BigDecimal::of(value: '1e6000')));
     }
 
     public function testPowerWhenExponentWouldOverflowTheScaleProductThenExponentOutOfRange(): void
@@ -749,6 +932,36 @@ final class BigDecimalTest extends TestCase
             'Identity'      => ['value' => '1.50', 'exponent' => 1, 'expected' => '1.50'],
             'Cube'          => ['value' => '1.5', 'exponent' => 3, 'expected' => '3.375'],
             'Negative base' => ['value' => '-1.5', 'exponent' => 2, 'expected' => '2.25']
+        ];
+    }
+
+    public static function splitProvider(): array
+    {
+        return [
+            'One part'            => ['amount' => '10.01', 'parts' => 1, 'expected' => ['10.01']],
+            'Zero amount'         => ['amount' => '0.00', 'parts' => 2, 'expected' => ['0.00', '0.00']],
+            'Exact split'         => ['amount' => '10.00', 'parts' => 2, 'expected' => ['5.00', '5.00']],
+            'Smaller scale'       => ['amount' => '10', 'parts' => 4, 'expected' => ['2.50', '2.50', '2.50', '2.50']],
+            'One unit over'       => ['amount' => '100.00', 'parts' => 3, 'expected' => ['33.34', '33.33', '33.33']],
+            'Two units over'      => ['amount' => '0.05', 'parts' => 3, 'expected' => ['0.02', '0.02', '0.01']],
+            'Negative amount'     => ['amount' => '-10.00', 'parts' => 3, 'expected' => ['-3.33', '-3.33', '-3.34']],
+            'Fewer units'         => [
+                'amount'   => '0.10',
+                'parts'    => 12,
+                'expected' => [
+                    '0.01', '0.01', '0.01', '0.01', '0.01', '0.01', '0.01', '0.01', '0.01', '0.01', '0.00', '0.00'
+                ]
+            ]
+        ];
+    }
+
+    public static function wholeProvider(): array
+    {
+        return [
+            'Zero'     => ['value' => '0.00', 'expected' => '0'],
+            'Integer'  => ['value' => '-12', 'expected' => '-12'],
+            'Negative' => ['value' => '-120.0', 'expected' => '-120'],
+            'Positive' => ['value' => '1234.00', 'expected' => '1234']
         ];
     }
 
@@ -886,6 +1099,18 @@ final class BigDecimalTest extends TestCase
                 'scale'    => 2,
                 'rounding' => RoundingMode::HalfEven,
                 'expected' => '1.23'
+            ],
+            'Tie keeps zero'   => [
+                'value'    => '0.5',
+                'scale'    => 0,
+                'rounding' => RoundingMode::HalfEven,
+                'expected' => '0'
+            ],
+            'Tie leaves zero'  => [
+                'value'    => '-0.50',
+                'scale'    => 0,
+                'rounding' => RoundingMode::HalfOdd,
+                'expected' => '-1'
             ]
         ];
     }
@@ -920,6 +1145,11 @@ final class BigDecimalTest extends TestCase
                 'weights'  => BigDecimals::of('1.5', '2.5'),
                 'expected' => ['3.75', '6.25']
             ],
+            'Mixed weight scales' => [
+                'amount'   => '3.00',
+                'weights'  => BigDecimals::of('0.5', '1'),
+                'expected' => ['1.00', '2.00']
+            ],
             'Negative amount'     => [
                 'amount'   => '-100.00',
                 'weights'  => BigDecimals::of('1', '1', '1'),
@@ -939,6 +1169,11 @@ final class BigDecimalTest extends TestCase
                 'amount'   => '0.10',
                 'weights'  => BigDecimals::of('1', '2'),
                 'expected' => ['0.03', '0.07']
+            ],
+            'Remainder lengths'   => [
+                'amount'   => '0.01',
+                'weights'  => BigDecimals::of('9', '89', '2'),
+                'expected' => ['0.00', '0.01', '0.00']
             ]
         ];
     }
@@ -974,6 +1209,15 @@ final class BigDecimalTest extends TestCase
                 'difference' => '0.00',
                 'product'    => '0.000'
             ]
+        ];
+    }
+
+    public static function exactScaleProvider(): array
+    {
+        return [
+            'Wider scale'         => ['value' => '-1.5', 'scale' => 3, 'expected' => '-1.500'],
+            'Zero at scale zero'  => ['value' => '0.00', 'scale' => 0, 'expected' => '0'],
+            'One zero to discard' => ['value' => '101.50', 'scale' => 1, 'expected' => '101.5']
         ];
     }
 
@@ -1036,6 +1280,90 @@ final class BigDecimalTest extends TestCase
         ];
     }
 
+    public static function dividedToScaleProvider(): array
+    {
+        return [
+            'Repeating quotient'            => [
+                'dividend' => '100.00',
+                'divisor'  => '3',
+                'scale'    => 2,
+                'rounding' => RoundingMode::HalfEven,
+                'expected' => '33.33'
+            ],
+            'Negative divisor'              => [
+                'dividend' => '100.00',
+                'divisor'  => '-3',
+                'scale'    => 2,
+                'rounding' => RoundingMode::Floor,
+                'expected' => '-33.34'
+            ],
+            'Negative dividend'             => [
+                'dividend' => '-100.00',
+                'divisor'  => '3',
+                'scale'    => 2,
+                'rounding' => RoundingMode::Ceiling,
+                'expected' => '-33.33'
+            ],
+            'Both negative'                 => [
+                'dividend' => '-100.00',
+                'divisor'  => '-3',
+                'scale'    => 2,
+                'rounding' => RoundingMode::Up,
+                'expected' => '33.34'
+            ],
+            'Tie to the even digit'         => [
+                'dividend' => '1',
+                'divisor'  => '8',
+                'scale'    => 2,
+                'rounding' => RoundingMode::HalfEven,
+                'expected' => '0.12'
+            ],
+            'Divisor with more digits'      => [
+                'dividend' => '1',
+                'divisor'  => '0.125',
+                'scale'    => 0,
+                'rounding' => RoundingMode::Down,
+                'expected' => '8'
+            ],
+            'Dividend with more digits'     => [
+                'dividend' => '12.3456',
+                'divisor'  => '2',
+                'scale'    => 1,
+                'rounding' => RoundingMode::HalfUp,
+                'expected' => '6.2'
+            ],
+            'Digits that already line up'   => [
+                'dividend' => '4.50',
+                'divisor'  => '3',
+                'scale'    => 2,
+                'rounding' => RoundingMode::HalfEven,
+                'expected' => '1.50'
+            ],
+            'Zero dividend'                 => [
+                'dividend' => '0.00',
+                'divisor'  => '-7',
+                'scale'    => 3,
+                'rounding' => RoundingMode::Up,
+                'expected' => '0.000'
+            ],
+            'Negative below a cent'         => [
+                'dividend' => '-0.01',
+                'divisor'  => '3',
+                'scale'    => 2,
+                'rounding' => RoundingMode::HalfEven,
+                'expected' => '0.00'
+            ]
+        ];
+    }
+
+    public static function outOfRangePartsProvider(): array
+    {
+        return [
+            'Zero'     => ['parts' => 0, 'message' => 'Parts must be at least 1, got <0>.'],
+            'Negative' => ['parts' => -1, 'message' => 'Parts must be at least 1, got <-1>.']
+        ];
+    }
+
     public static function malformedLiteralProvider(): array
     {
         return [
@@ -1054,6 +1382,57 @@ final class BigDecimalTest extends TestCase
         ];
     }
 
+    public static function canonicalRoundingProvider(): array
+    {
+        return [
+            'Up below one unit'        => [
+                'value'    => '-0.005',
+                'rounding' => RoundingMode::Up,
+                'expected' => '-0.01'
+            ],
+            'Down below one unit'      => [
+                'value'    => '-0.005',
+                'rounding' => RoundingMode::Down,
+                'expected' => '0.00'
+            ],
+            'Floor'                    => [
+                'value'    => '-7.126',
+                'rounding' => RoundingMode::Floor,
+                'expected' => '-7.13'
+            ],
+            'Half up'                  => [
+                'value'    => '1234.567',
+                'rounding' => RoundingMode::HalfUp,
+                'expected' => '1234.57'
+            ],
+            'Ceiling below one unit'   => [
+                'value'    => '0.001',
+                'rounding' => RoundingMode::Ceiling,
+                'expected' => '0.01'
+            ],
+            'Half odd'                 => [
+                'value'    => '0.045',
+                'rounding' => RoundingMode::HalfOdd,
+                'expected' => '0.05'
+            ],
+            'Half down'                => [
+                'value'    => '19.999',
+                'rounding' => RoundingMode::HalfDown,
+                'expected' => '20.00'
+            ],
+            'Half even'                => [
+                'value'    => '0.126',
+                'rounding' => RoundingMode::HalfEven,
+                'expected' => '0.13'
+            ],
+            'Half even below one unit' => [
+                'value'    => '-0.006',
+                'rounding' => RoundingMode::HalfEven,
+                'expected' => '-0.01'
+            ]
+        ];
+    }
+
     public static function shortestRoundTripProvider(): array
     {
         return [
@@ -1068,6 +1447,17 @@ final class BigDecimalTest extends TestCase
             'Small power'   => ['value' => 1.0e-5, 'expected' => '0.00001'],
             'Large power'   => ['value' => 1.0e23, 'expected' => '100000000000000000000000'],
             'Power of two'  => ['value' => (2.0 ** -24), 'expected' => '0.00000005960464477539063']
+        ];
+    }
+
+    public static function unrepresentableExponentProvider(): array
+    {
+        $template = '5e%s%s';
+        $exponent = str_repeat('9', 309);
+
+        return [
+            'Positive' => ['value' => sprintf($template, '+', $exponent)],
+            'Negative' => ['value' => sprintf($template, '-', $exponent)]
         ];
     }
 }

@@ -10,12 +10,6 @@ parameters:
         # narrowing cannot be expressed without PHPDoc, which is prohibited inside src/Internal/.
         - identifier: argument.type
           path: src/Internal/Backends/BcMathCalculator.php
-        # PHPDoc is prohibited on concrete collaborators inside src/Internal/, so the working
-        # lists inside the allocation algorithm are suppressed here rather than annotated.
-        - identifier: argument.type
-          path: src/Internal/Allocations/Allocation.php
-        - identifier: missingType.iterableValue
-          path: src/Internal/Allocations/Allocation.php
         # Schoolbook multiplication fills the product by computed index, so PHPStan cannot prove the
         # result is still a list. It is: every index from zero upward is written before it is read.
         - identifier: argument.type

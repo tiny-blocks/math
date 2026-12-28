@@ -60,6 +60,23 @@ final class RatioTest extends TestCase
         self::assertSame($second, $actual->consequent()->toString());
     }
 
+    #[DataProvider('comparisonProvider')]
+    public function testCompareToThenAgreesWithEquals(string $value, string $other, int $expected): void
+    {
+        /** @Given a ratio */
+        $ratio = Ratio::from(value: $value);
+
+        /** @And another to compare it against */
+        $against = Ratio::from(value: $other);
+
+        /** @When they are compared */
+        $actual = $ratio->compareTo(other: $against);
+
+        /** @Then the sign tells which proportion is larger, and zero means equal */
+        self::assertSame($expected, ($actual <=> 0));
+        self::assertSame($expected === 0, $ratio->equals(other: $against));
+    }
+
     public function testBetweenThenStaysExactWithoutAScale(): void
     {
         /** @Given a quantity */
@@ -197,6 +214,19 @@ final class RatioTest extends TestCase
         Ratio::of(antecedent: $antecedent, consequent: 2);
     }
 
+    #[DataProvider('missingTermProvider')]
+    public function testFromWhenATermIsMissingThenTheFailureNamesTheWholeLiteral(string $value, string $message): void
+    {
+        /** @Given a literal where a term is missing */
+
+        /** @Then a failure naming the literal as it was given is raised */
+        $this->expectException(NumberNotWellFormed::class);
+        $this->expectExceptionMessage($message);
+
+        /** @When a ratio is created from it */
+        Ratio::from(value: $value);
+    }
+
     public function testFromWhenTheStringDoesNotCarryTwoTermsThenNumberNotWellFormed(): void
     {
         /** @Given a string carrying three terms */
@@ -257,6 +287,16 @@ final class RatioTest extends TestCase
         ];
     }
 
+    public static function comparisonProvider(): array
+    {
+        return [
+            'Unreduced'    => ['value' => '4:2', 'other' => '2:1', 'expected' => 0],
+            'Less than'    => ['value' => '1:3', 'other' => '1:2', 'expected' => -1],
+            'Greater than' => ['value' => '16:9', 'other' => '4:3', 'expected' => 1],
+            'Negative'     => ['value' => '-1:2', 'other' => '-1:3', 'expected' => -1]
+        ];
+    }
+
     public static function percentageProvider(): array
     {
         return [
@@ -274,6 +314,14 @@ final class RatioTest extends TestCase
             'Repeating'     => ['antecedent' => 1, 'consequent' => 3, 'amount' => '100.00', 'expected' => '100/3'],
             'Scaling up'    => ['antecedent' => 16, 'consequent' => 9, 'amount' => '9.00', 'expected' => '16'],
             'Negative term' => ['antecedent' => -1, 'consequent' => 2, 'amount' => '10.00', 'expected' => '-5']
+        ];
+    }
+
+    public static function missingTermProvider(): array
+    {
+        return [
+            'Antecedent' => ['value' => ':9', 'message' => 'Value <:9> is not a well-formed number.'],
+            'Consequent' => ['value' => '16:', 'message' => 'Value <16:> is not a well-formed number.']
         ];
     }
 }
