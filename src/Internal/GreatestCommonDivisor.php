@@ -9,7 +9,7 @@ use TinyBlocks\Math\Calculators;
 final readonly class GreatestCommonDivisor
 {
     private const string ZERO = '0';
-    private const int NATIVE_LENGTH = 18;
+    private const int NATIVE_LENGTH = PHP_INT_SIZE === 8 ? 18 : 9;
 
     public function of(string $left, string $right): string
     {

@@ -15,44 +15,37 @@ final readonly class Rounding
     private const string ZERO = '0';
     private const string MINUS = '-';
     private const string MINUS_ONE = '-1';
+    private const string MINUS_ZERO = '-0';
 
     public function nearest(string $whole, int $comparison, RoundingMode $roundingMode): string
     {
-        $calculator = Calculators::active();
+        $kept = $whole === self::MINUS_ZERO ? self::ZERO : $whole;
         $isNegative = str_starts_with($whole, self::MINUS);
         $roundsAwayFromZero = $roundingMode->roundsAwayFromZero(
-            isEven: Digits::of(scale: Scale::zero(), unscaled: $whole)->isEven(),
+            isEven: Digits::of(scale: Scale::zero(), unscaled: $kept)->isEven(),
             comparison: $comparison,
             isNegative: $isNegative
         );
-
         $unit = $isNegative ? self::MINUS_ONE : self::ONE;
 
-        return Digits::normalized(
-            text: $roundsAwayFromZero ? $calculator->add(left: $whole, right: $unit) : $whole
-        );
+        return $roundsAwayFromZero ? Calculators::active()->add(left: $kept, right: $unit) : $kept;
     }
 
-    public function trimmed(string $value, Scale $places, RoundingMode $roundingMode): string
+    public function trimmed(string $value, int $places, RoundingMode $roundingMode): string
     {
         $magnitude = ltrim($value, self::MINUS);
-        $length = max(0, (strlen($magnitude) - $places->value));
-        $discarded = str_pad(substr($magnitude, $length), $places->value, self::ZERO, STR_PAD_LEFT);
-        $template = '%s%s%s';
-        $signed = sprintf(
-            $template,
-            str_starts_with($value, self::MINUS) ? self::MINUS : '',
-            self::ZERO,
-            substr($magnitude, 0, $length)
-        );
+        $padded = str_pad($magnitude, ($places + 1), self::ZERO, STR_PAD_LEFT);
+        $kept = substr($padded, 0, -$places);
+        $whole = $magnitude === $value ? $kept : substr_replace($kept, self::MINUS, 0, 0);
+        $discarded = rtrim(substr($padded, -$places), self::ZERO);
 
-        if (ltrim($discarded, self::ZERO) === '') {
-            return Digits::normalized(text: $signed);
+        if ($discarded === '') {
+            return $whole;
         }
 
         return $this->nearest(
-            whole: $signed,
-            comparison: (strcmp($discarded, str_pad(self::FIVE, $places->value, self::ZERO)) <=> 0),
+            whole: $whole,
+            comparison: strcmp($discarded, self::FIVE),
             roundingMode: $roundingMode
         );
     }

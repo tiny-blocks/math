@@ -58,6 +58,22 @@ final class BigDecimalsTest extends TestCase
         self::assertCount($count, $values);
     }
 
+    #[DataProvider('equalityProvider')]
+    public function testEqualsThenComparesEveryDecimalInOrder(string $values, string $others, bool $expected): void
+    {
+        /** @Given a collection of decimals */
+        $decimals = BigDecimals::of(...explode(' ', $values));
+
+        /** @And another collection to compare it against */
+        $against = BigDecimals::of(...explode(' ', $others));
+
+        /** @When they are compared structurally */
+        $actual = $decimals->equals(other: $against);
+
+        /** @Then the value, the scale, the order, and the size all count */
+        self::assertSame($expected, $actual);
+    }
+
     public function testIterationThenYieldsEveryDecimalInOrder(): void
     {
         /** @Given three decimal literals in a deliberate order */
@@ -71,6 +87,25 @@ final class BigDecimalsTest extends TestCase
             ['3', '1', '2'],
             array_map(static fn(BigDecimal $part): string => $part->toString(), $actual)
         );
+    }
+
+    #[DataProvider('equalityProvider')]
+    public function testHashCodeThenAgreesWithTheStructuralEquality(
+        string $values,
+        string $others,
+        bool $expected
+    ): void {
+        /** @Given a collection of decimals */
+        $decimals = BigDecimals::of(...explode(' ', $values));
+
+        /** @And another collection to compare it against */
+        $against = BigDecimals::of(...explode(' ', $others));
+
+        /** @When the hash is taken */
+        $actual = $decimals->hashCode();
+
+        /** @Then it is the hash of the other collection only when both are equal */
+        self::assertSame($expected, $against->hashCode() === $actual);
     }
 
     public function testOfWhenALiteralIsMalformedThenNumberNotWellFormed(): void
@@ -125,6 +160,18 @@ final class BigDecimalsTest extends TestCase
             'Mixed scales'     => ['values' => BigDecimals::of('1.5', '2.25'), 'expected' => '3.75', 'count' => 2],
             'Negative total'   => ['values' => BigDecimals::of('1.00', '-2.00'), 'expected' => '-1.00', 'count' => 2],
             'Native integers'  => ['values' => BigDecimals::of(1, 2, 3), 'expected' => '6', 'count' => 3]
+        ];
+    }
+
+    public static function equalityProvider(): array
+    {
+        return [
+            'Same decimals'    => ['values' => '1.50 2', 'others' => '1.50 2', 'expected' => true],
+            'Another order'    => ['values' => '1.50 2', 'others' => '2 1.50', 'expected' => false],
+            'Another scale'    => ['values' => '1.50 2', 'others' => '1.5 2', 'expected' => false],
+            'Another value'    => ['values' => '1.50 2', 'others' => '1.50 3', 'expected' => false],
+            'Missing decimal'  => ['values' => '1.50 2', 'others' => '1.50', 'expected' => false],
+            'Exceeded decimal' => ['values' => '1.50', 'others' => '1.50 2', 'expected' => false]
         ];
     }
 }

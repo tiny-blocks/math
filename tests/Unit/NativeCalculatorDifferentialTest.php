@@ -27,6 +27,11 @@ final class NativeCalculatorDifferentialTest extends TestCase
         '999999999',
         '1000000000',
         '-1000000001',
+        '9999999999',
+        '999999999999999999',
+        '-999999999999999999',
+        '9999999999999999998',
+        '9999999999999999999',
         '12345678901234567890',
         '-98765432109876543210987654321',
         '1000000001000000001000000001',
@@ -198,6 +203,23 @@ final class NativeCalculatorDifferentialTest extends TestCase
         $calculator->power(base: '1', exponent: -1);
     }
 
+    #[DataProvider('zeroDivisorProvider')]
+    public function testQuotientWhenDividendIsZeroOrWideThenBothRefuse(
+        string $numerator,
+        Calculator $calculator,
+        string $denominator
+    ): void {
+        /** @Given a backend, a dividend, and a zero divisor */
+
+        /** @Then a failure naming the dividend is raised */
+        $template = 'Cannot divide <%s> by zero.';
+        $this->expectException(DivisionByZero::class);
+        $this->expectExceptionMessage(sprintf($template, $numerator));
+
+        /** @When the truncating division runs */
+        $calculator->quotient(numerator: $numerator, denominator: $denominator);
+    }
+
     #[DataProvider('backendProvider')]
     public function testSquareRootWhenRadicandIsNegativeThenBothRefuse(Calculator $calculator): void
     {
@@ -209,6 +231,23 @@ final class NativeCalculatorDifferentialTest extends TestCase
 
         /** @When the root runs */
         $calculator->squareRoot(radicand: '-4');
+    }
+
+    #[DataProvider('zeroDivisorProvider')]
+    public function testRemainderWhenDividendIsZeroOrWideThenBothRefuse(
+        string $numerator,
+        Calculator $calculator,
+        string $denominator
+    ): void {
+        /** @Given a backend, a dividend, and a zero divisor */
+
+        /** @Then a failure naming the dividend is raised */
+        $template = 'Cannot divide <%s> by zero.';
+        $this->expectException(DivisionByZero::class);
+        $this->expectExceptionMessage(sprintf($template, $numerator));
+
+        /** @When the remainder runs */
+        $calculator->remainder(numerator: $numerator, denominator: $denominator);
     }
 
     #[DataProvider('hardDivisionProvider')]
@@ -230,6 +269,52 @@ final class NativeCalculatorDifferentialTest extends TestCase
         return [
             'Extension' => ['calculator' => new BcMathCalculator()],
             'Pure PHP'  => ['calculator' => new NativeCalculator()]
+        ];
+    }
+
+    public static function zeroDivisorProvider(): array
+    {
+        return [
+            'Extension, zero dividend'       => [
+                'numerator'   => '0',
+                'calculator'  => new BcMathCalculator(),
+                'denominator' => '0'
+            ],
+            'Extension, wide dividend'       => [
+                'numerator'   => '12345678901234567890',
+                'calculator'  => new BcMathCalculator(),
+                'denominator' => '0'
+            ],
+            'Extension, wide zero divisor'   => [
+                'numerator'   => '0',
+                'calculator'  => new BcMathCalculator(),
+                'denominator' => '00000000000000000000'
+            ],
+            'Extension, signed zero divisor' => [
+                'numerator'   => '7',
+                'calculator'  => new BcMathCalculator(),
+                'denominator' => '-0'
+            ],
+            'Pure PHP, zero dividend'        => [
+                'numerator'   => '0',
+                'calculator'  => new NativeCalculator(),
+                'denominator' => '0'
+            ],
+            'Pure PHP, wide dividend'        => [
+                'numerator'   => '12345678901234567890',
+                'calculator'  => new NativeCalculator(),
+                'denominator' => '0'
+            ],
+            'Pure PHP, wide zero divisor'    => [
+                'numerator'   => '0',
+                'calculator'  => new NativeCalculator(),
+                'denominator' => '00000000000000000000'
+            ],
+            'Pure PHP, signed zero divisor'  => [
+                'numerator'   => '7',
+                'calculator'  => new NativeCalculator(),
+                'denominator' => '-0'
+            ]
         ];
     }
 

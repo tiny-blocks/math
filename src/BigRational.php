@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TinyBlocks\Math;
 
+use Stringable;
 use TinyBlocks\Mapper\ScalarCodec;
 use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\ExponentOutOfRange;
@@ -26,7 +27,7 @@ use TinyBlocks\Math\Internal\StructuralHash;
  * decimal and handling the case where none exists.</p>
  */
 #[ScalarCodec(decode: 'fromString', encode: 'toString')]
-final readonly class BigRational implements Number
+final readonly class BigRational implements Number, Stringable
 {
     use NumberComparison;
 
@@ -45,6 +46,9 @@ final readonly class BigRational implements Number
      * <p>Accepts a fraction such as <code>'3/4'</code>, a decimal such as <code>'0.75'</code>, and
      * an integer such as <code>'3'</code>.</p>
      *
+     * <p>Without strict types PHP cuts a float to an integer before the library sees it, so
+     * <code>19.99</code> becomes <code>19</code>.</p>
+     *
      * @param string|int $value The literal to read.
      * @return BigRational The created instance.
      * @throws NumberNotWellFormed If the literal is not a fraction, a decimal, or an integer, or if its
@@ -58,12 +62,12 @@ final readonly class BigRational implements Number
         $literal = (string)$value;
         $parts = explode(self::SEPARATOR, $literal);
 
-        if (count($parts) > 2) {
-            throw NumberNotWellFormed::becauseValueIsNotNumeric(value: $literal);
-        }
-
         if (count($parts) === 1) {
             return BigDecimal::of(value: $value)->toBigRational();
+        }
+
+        if (count($parts) > 2 || in_array('', $parts, true)) {
+            throw NumberNotWellFormed::becauseValueIsNotNumeric(value: $literal);
         }
 
         return BigRational::ofFraction(
@@ -214,6 +218,13 @@ final readonly class BigRational implements Number
      */
     public function toFloat(): float
     {
+        $numerator = $this->fraction->numerator;
+        $denominator = $this->fraction->denominator;
+
+        if (max(strlen($numerator), strlen($denominator)) <= PHP_FLOAT_DIG) {
+            return (floatval($numerator) / floatval($denominator));
+        }
+
         return $this->toDecimal(scale: self::FLOAT_SCALE, rounding: RoundingMode::HalfEven)->toFloat();
     }
 
@@ -388,10 +399,16 @@ final readonly class BigRational implements Number
      *
      * @return BigDecimal The exact decimal, at the smallest scale that represents it.
      * @throws NonTerminatingDecimal If the decimal expansion repeats forever.
+     * @throws ScaleOutOfRange If the scale of the result is beyond the supported range.
      */
     public function toDecimalExact(): BigDecimal
     {
-        return $this->toDecimal(scale: $this->fraction->exactScale()->value, rounding: RoundingMode::Down);
+        $digits = $this->fraction->toExactDigits();
+
+        return BigDecimal::ofUnscaledValue(
+            scale: $digits->scale->value,
+            unscaled: BigInteger::of(value: $digits->unscaled)
+        );
     }
 
     /**
@@ -406,5 +423,15 @@ final readonly class BigRational implements Number
     public function hasTerminatingDecimal(): bool
     {
         return $this->fraction->hasTerminatingDecimal();
+    }
+
+    /**
+     * Returns this fraction as a string, when it is cast to one.
+     *
+     * @return string The text of <code>toString</code>.
+     */
+    public function __toString(): string
+    {
+        return $this->toString();
     }
 }

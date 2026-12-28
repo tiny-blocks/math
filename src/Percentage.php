@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TinyBlocks\Math;
 
 use JsonSerializable;
+use Stringable;
 use TinyBlocks\Mapper\ScalarCodec;
 use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
 use TinyBlocks\Math\Exceptions\ScaleOutOfRange;
@@ -18,11 +19,11 @@ use TinyBlocks\Math\Internal\StructuralHash;
  * rounding decision is forced on the caller until the result is presented.</p>
  *
  * <p>Negative percentages and percentages above one hundred are legal, because a negative growth
- * rate and a one hundred and fifty percent increase are both real. There is no invariant to
- * enforce here and therefore no failure to raise.</p>
+ * rate and a one hundred and fifty percent increase are both real. A literal that is not a number
+ * and a scale beyond the supported range are the only failures.</p>
  */
 #[ScalarCodec(decode: 'fromString', encode: 'toString')]
-final readonly class Percentage implements JsonSerializable
+final readonly class Percentage implements Stringable, JsonSerializable
 {
     private const string SIGN = '%';
     private const string ZERO = '0';
@@ -34,6 +35,9 @@ final readonly class Percentage implements JsonSerializable
 
     /**
      * Creates a Percentage from a literal expressed per hundred.
+     *
+     * <p>Without strict types PHP cuts a float to an integer before the library sees it, so
+     * <code>19.99</code> becomes <code>19</code>.</p>
      *
      * @param string|int $value The literal, where <code>'12.5'</code> means twelve and a half percent.
      *                          A trailing percent sign is accepted, so the string form reads back.
@@ -98,6 +102,7 @@ final readonly class Percentage implements JsonSerializable
      * <p>Twelve and a half percent reads back as <code>0.125</code>.</p>
      *
      * @return BigDecimal The factor, at this percentage's scale plus two.
+     * @throws ScaleOutOfRange If the scale of the result is beyond the supported range.
      */
     public function rate(): BigDecimal
     {
@@ -137,6 +142,7 @@ final readonly class Percentage implements JsonSerializable
      *
      * @param BigDecimal $amount The amount to take a percentage of.
      * @return BigDecimal The exact result, at the amount's scale plus this percentage's scale plus two.
+     * @throws ScaleOutOfRange If the scale of the result is beyond the supported range.
      */
     public function applyTo(BigDecimal $amount): BigDecimal
     {
@@ -147,6 +153,7 @@ final readonly class Percentage implements JsonSerializable
      * Returns this percentage as a ratio.
      *
      * @return Ratio The equivalent proportion, in lowest terms.
+     * @throws ScaleOutOfRange If the scale of the result is beyond the supported range.
      */
     public function toRatio(): Ratio
     {
@@ -158,6 +165,7 @@ final readonly class Percentage implements JsonSerializable
      *
      * @param BigDecimal $amount The amount to reduce.
      * @return BigDecimal The exact result of the amount minus this percentage of it.
+     * @throws ScaleOutOfRange If the scale of the result is beyond the supported range.
      */
     public function decrease(BigDecimal $amount): BigDecimal
     {
@@ -179,6 +187,7 @@ final readonly class Percentage implements JsonSerializable
      *
      * @param BigDecimal $amount The amount to raise.
      * @return BigDecimal The exact result of the amount plus this percentage of it.
+     * @throws ScaleOutOfRange If the scale of the result is beyond the supported range.
      */
     public function increase(BigDecimal $amount): BigDecimal
     {
@@ -195,6 +204,21 @@ final readonly class Percentage implements JsonSerializable
         $template = '%s%%';
 
         return sprintf($template, $this->percent->toString());
+    }
+
+    /**
+     * Compares this percentage with another.
+     *
+     * <p>Only the value counts, as in <code>{@see Percentage::isEqualTo()}</code>. When the scale is
+     * the only difference, as in <code>10%</code> and <code>10.0%</code>, the result is zero and
+     * <code>{@see Percentage::equals()}</code> is still false.</p>
+     *
+     * @param Percentage $other The percentage to compare against.
+     * @return int A negative number, zero, or a positive number.
+     */
+    public function compareTo(Percentage $other): int
+    {
+        return $this->percent->compareTo(other: $other->percent);
     }
 
     /**
@@ -280,5 +304,15 @@ final readonly class Percentage implements JsonSerializable
     public function isGreaterThanOrEqualTo(Percentage $other): bool
     {
         return $this->percent->isGreaterThanOrEqualTo(other: $other->percent);
+    }
+
+    /**
+     * Returns this percentage as a string, when it is cast to one.
+     *
+     * @return string The text of <code>toString</code>.
+     */
+    public function __toString(): string
+    {
+        return $this->toString();
     }
 }

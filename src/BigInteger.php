@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TinyBlocks\Math;
 
+use Stringable;
 use TinyBlocks\Mapper\ScalarCodec;
 use TinyBlocks\Math\Exceptions\BaseOutOfRange;
 use TinyBlocks\Math\Exceptions\DivisionByZero;
@@ -13,6 +14,7 @@ use TinyBlocks\Math\Exceptions\IntegerOverflow;
 use TinyBlocks\Math\Exceptions\NegativeExponent;
 use TinyBlocks\Math\Exceptions\NegativeRoot;
 use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
+use TinyBlocks\Math\Exceptions\ScaleOutOfRange;
 use TinyBlocks\Math\Internal\Bases\PositionalBase;
 use TinyBlocks\Math\Internal\Decimals\Digits;
 use TinyBlocks\Math\Internal\NumberComparison;
@@ -27,12 +29,12 @@ use TinyBlocks\Math\Internal\StructuralHash;
  * as <code>{@see BigInteger::quotient()}</code> and <code>{@see BigInteger::remainder()}</code>.</p>
  */
 #[ScalarCodec(decode: 'fromString', encode: 'toString')]
-final readonly class BigInteger implements Number
+final readonly class BigInteger implements Number, Stringable
 {
     use NumberComparison;
 
-    private const string ONE = '1';
-    private const string ZERO = '0';
+    private const int ONE = 1;
+    private const int ZERO = 0;
 
     private function __construct(private Digits $digits)
     {
@@ -44,10 +46,14 @@ final readonly class BigInteger implements Number
      * <p>A literal with a zero fractional part, such as <code>'5.00'</code>, is accepted. A
      * literal with a non-zero fractional part is not.</p>
      *
+     * <p>Without strict types PHP cuts a float to an integer before the library sees it, so
+     * <code>19.99</code> becomes <code>19</code>.</p>
+     *
      * @param string|int $value The literal to read.
      * @return BigInteger The created instance.
      * @throws NumberNotWellFormed If the literal is not a number, or its exponent exceeds 10000 in magnitude.
      * @throws InexactConversion If the literal carries a non-zero fractional part.
+     * @throws ScaleOutOfRange If the literal implies a scale beyond the supported range.
      */
     public static function of(string|int $value): BigInteger
     {
@@ -104,6 +110,7 @@ final readonly class BigInteger implements Number
      * @return BigInteger The created instance.
      * @throws NumberNotWellFormed If the literal is not a number, or its exponent exceeds 10000 in magnitude.
      * @throws InexactConversion If the literal carries a non-zero fractional part.
+     * @throws ScaleOutOfRange If the literal implies a scale beyond the supported range.
      */
     public static function fromString(string $value): BigInteger
     {
@@ -206,10 +213,11 @@ final readonly class BigInteger implements Number
     }
 
     /**
-     * Returns the remainder of a floored division, never negative.
+     * Returns the remainder of a Euclidean division, never negative.
      *
-     * <p>This is the mathematical modulo. Its sign convention differs from
-     * <code>{@see BigInteger::remainder()}</code>, which follows the dividend.</p>
+     * <p>The sign of the modulus does not matter, so <code>7</code> modulo <code>-3</code> is
+     * <code>1</code>. The convention differs from <code>{@see BigInteger::remainder()}</code>, which
+     * follows the dividend.</p>
      *
      * @param BigInteger $modulus The modulus, never zero.
      * @return BigInteger A new instance holding the non-negative remainder.
@@ -398,5 +406,15 @@ final readonly class BigInteger implements Number
     public function greatestCommonDivisor(BigInteger $other): BigInteger
     {
         return new BigInteger(digits: $this->digits->greatestCommonDivisor(other: $other->digits));
+    }
+
+    /**
+     * Returns this integer as a string, when it is cast to one.
+     *
+     * @return string The text of <code>toString</code>.
+     */
+    public function __toString(): string
+    {
+        return $this->toString();
     }
 }

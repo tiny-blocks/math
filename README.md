@@ -11,6 +11,7 @@
         - [ofUnscaledValue](#ofunscaledvalue)
         - [plus, minus, and multipliedBy](#plus-minus-and-multipliedby)
         - [dividedBy](#dividedby)
+        - [dividedToScale](#dividedtoscale)
         - [power](#power)
         - [squareRoot](#squareroot)
         - [toScale](#toscale)
@@ -25,6 +26,7 @@
         - [roundsAwayFromZero](#roundsawayfromzero)
     + [Allocating](#allocating)
         - [allocate](#allocate)
+        - [split](#split)
         - [BigDecimals](#bigdecimals)
     + [BigRational](#bigrational)
         - [of](#of-1)
@@ -96,8 +98,8 @@ The `bcmath` extension is optional. It makes calculations faster and gives the s
 
 ## How to use
 
-Every type is immutable, so each operation returns a new object. Calculate with exact values, and round the final
-result.
+Every type is immutable, so an operation never changes the object it is called on. Calculate with exact values, and
+round the final result.
 
 ```php
 <?php
@@ -147,7 +149,8 @@ BigDecimal::of(value: '1.5e-3')->toString(); # 0.0015
 
 Raises `NumberNotWellFormed` when the text is not a number, and spaces and thousands separators are not accepted. It is
 also raised when the exponent of the scientific notation is beyond 10000. Under strict types, a `float` is a
-`TypeError`.
+`TypeError`. **Without strict types, PHP cuts the float to an integer before the library sees it, so `19.99` becomes
+`19`.**
 
 #### fromFloat
 
@@ -199,6 +202,19 @@ $share->toDecimal(scale: 2, rounding: RoundingMode::HalfEven)->toString(); # 33.
 
 Raises `DivisionByZero` when the divisor is zero. It extends `DivisionByZeroError`, so `catch (Exception)` does not
 catch it, and `catch (MathFailure)` does.
+
+#### dividedToScale
+
+Divides by another decimal and rounds the result once, to a scale. Use it for the last step of a calculation, and
+[dividedBy](#dividedby) when the result goes into another one.
+
+```php
+$amount = BigDecimal::of(value: '100.00');
+$divisor = BigDecimal::of(value: 3);
+$amount->dividedToScale(scale: 2, divisor: $divisor, rounding: RoundingMode::HalfEven)->toString(); # 33.33
+```
+
+Raises `DivisionByZero` when the divisor is zero.
 
 #### power
 
@@ -282,7 +298,7 @@ BigDecimal::of(value: '5.00')->toBigInteger()->toString();  # 5
 BigDecimal::of(value: '0.75')->toBigRational()->toString(); # 3/4
 ```
 
-No type can be cast to `string`, so call `toString`.
+A number, a percentage, or a ratio cast to `string` gives the text of `toString`.
 
 ### Rounding
 
@@ -337,13 +353,13 @@ Rounding each part of a split amount alone can lose or create cents. An allocati
 
 #### allocate
 
-Splits a [BigDecimal](#bigdecimal) among weights, for installments and shared costs. The parts come in the order of the
-weights, each one with the scale you name.
+Splits a [BigDecimal](#bigdecimal) among weights, for shared costs. The parts come in the order of the weights, each one
+with the scale you name.
 
 ```php
-$parts = BigDecimal::of(value: '100.00')->allocate(scale: 2, weights: BigDecimals::of('1', '1', '1'));
-json_encode($parts);       # ["33.34","33.33","33.33"]
-$parts->sum()->toString(); # 100.00
+$parts = BigDecimal::of(value: '99.99')->allocate(scale: 2, weights: BigDecimals::of('70', '20', '10'));
+json_encode($parts);       # ["69.99","20.00","10.00"]
+$parts->sum()->toString(); # 99.99
 ```
 
 Each share is first rounded toward negative infinity. The cents left over go, one by one, to the parts that lost the
@@ -355,17 +371,31 @@ most, and to the first one in a tie. A weight can be zero, and its part is then 
 | `NegativeWeight`    | A weight is negative.                        |
 | `DivisionByZero`    | All the weights are zero, or there are none. |
 
+#### split
+
+Splits a [BigDecimal](#bigdecimal) into equal parts, for installments. The cents left over go, one by one, to the first
+parts, the same as [allocate](#allocate) with equal weights.
+
+```php
+json_encode(BigDecimal::of(value: '100.00')->split(parts: 3, scale: 2)); # ["33.34","33.33","33.33"]
+```
+
+Raises `PartsOutOfRange` when there is less than one part, and `InexactConversion` when the amount has more digits than
+the scale.
+
 #### BigDecimals
 
 An immutable list of decimals, for the weights and for the parts. It works with `foreach` and `count`.
 
-| Method      | Result                                                                               |
-|-------------|--------------------------------------------------------------------------------------|
-| `of(...)`   | Creates the list from texts and `int` values, by the rules of [of](#of).             |
-| `from(...)` | Creates the list from `BigDecimal` objects.                                          |
-| `sum()`     | The exact total, at the largest scale in the list. It is `0` when the list is empty. |
-| `all()`     | The array of `BigDecimal` objects.                                                   |
-| `count()`   | The number of decimals.                                                              |
+| Method           | Result                                                                               |
+|------------------|--------------------------------------------------------------------------------------|
+| `of(...)`        | Creates the list from texts and `int` values, by the rules of [of](#of).             |
+| `from(...)`      | Creates the list from `BigDecimal` objects.                                          |
+| `sum()`          | The exact total, at the largest scale in the list. It is `0` when the list is empty. |
+| `all()`          | The array of `BigDecimal` objects.                                                   |
+| `count()`        | The number of decimals.                                                              |
+| `equals(other:)` | Whether both lists have the same decimals, with the same scales, in the same order.  |
+| `hashCode()`     | A text that is the same when two lists are equal.                                    |
 
 ```php
 $prices = BigDecimals::from(BigDecimal::of(value: '1.5'), BigDecimal::of(value: '2.25'));
@@ -702,6 +732,9 @@ BigInteger::of(value: 42)->isOdd();  # false
 `BigDecimal`, `BigInteger`, and `BigRational` implement the `Number` interface, and compare exactly with each other. A
 function can receive a `Number` and work with any of them.
 
+**Do not use `==`, `<`, `>`, `max()`, `min()`, or `sort()` on these objects.** PHP compares their inner fields, or reads
+them as floats when the other side is a text, and gives wrong answers without a warning.
+
 #### isEqualTo
 
 Tells whether two numbers have the same value, whatever the scale and the type. Use it to compare prices.
@@ -752,8 +785,8 @@ Passing another type to `equals` is a `TypeError`.
 
 #### Percentages and ratios
 
-They are not a `Number`, since a rate is not added to an amount. `Percentage` has every method of this topic except
-`compareTo`, and compares only with another `Percentage`. `Ratio` has `equals` and `hashCode`.
+They are not a `Number`, since a rate is not added to an amount. `Percentage` has every method of this topic, and
+compares only with another `Percentage`. `Ratio` has `compareTo`, `equals`, and `hashCode`.
 
 ```php
 Percentage::of(value: '10')->isEqualTo(other: Percentage::of(value: '10.0')); # true
@@ -859,7 +892,8 @@ zeros. The library handles the scale, so a backend changes the speed and never t
 ### 01. Why does division return a BigRational and not a BigDecimal?
 
 Many divisions have no exact decimal, such as `1 / 3`. A fraction is always exact, so nothing is rounded without your
-decision. Call [toDecimal](#todecimal) when you need the decimal.
+decision. Call [toDecimal](#todecimal) when you need the decimal, or divide with [dividedToScale](#dividedtoscale) when
+the division is the last step.
 
 ### 02. When should I round?
 

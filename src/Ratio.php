@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TinyBlocks\Math;
 
 use JsonSerializable;
+use Stringable;
 use TinyBlocks\Mapper\ScalarCodec;
 use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\InexactConversion;
@@ -23,7 +24,7 @@ use TinyBlocks\Math\Internal\StructuralHash;
  * anyone naming a scale, because the result stays exact.</p>
  */
 #[ScalarCodec(decode: 'from', encode: 'toString')]
-final readonly class Ratio implements JsonSerializable
+final readonly class Ratio implements Stringable, JsonSerializable
 {
     private const string HUNDRED = '100';
     private const string SEPARATOR = ':';
@@ -35,12 +36,16 @@ final readonly class Ratio implements JsonSerializable
     /**
      * Creates a Ratio from two integer terms.
      *
+     * <p>Without strict types PHP cuts a float to an integer before the library sees it, so
+     * <code>19.99</code> becomes <code>19</code>.</p>
+     *
      * @param int|string $antecedent The first term.
      * @param int|string $consequent The second term, never zero.
      * @return Ratio The created instance.
      * @throws NumberNotWellFormed If either term is not a number.
      * @throws InexactConversion If either term carries a non-zero fractional part.
      * @throws DivisionByZero If the consequent is zero.
+     * @throws ScaleOutOfRange If either term implies a scale beyond the supported range.
      */
     public static function of(int|string $antecedent, int|string $consequent): Ratio
     {
@@ -63,12 +68,13 @@ final readonly class Ratio implements JsonSerializable
      * @throws NumberNotWellFormed If the string does not carry exactly two terms, or either is not a number.
      * @throws InexactConversion If either term carries a non-zero fractional part.
      * @throws DivisionByZero If the consequent is zero.
+     * @throws ScaleOutOfRange If either term implies a scale beyond the supported range.
      */
     public static function from(string $value): Ratio
     {
         $terms = explode(self::SEPARATOR, $value);
 
-        if (count($terms) !== 2) {
+        if (count($terms) !== 2 || in_array('', $terms, true)) {
             throw NumberNotWellFormed::becauseValueIsNotNumeric(value: $value);
         }
 
@@ -155,6 +161,21 @@ final readonly class Ratio implements JsonSerializable
     }
 
     /**
+     * Compares this ratio with another.
+     *
+     * <p>Compares the quotient of the two terms. The result is zero exactly when
+     * <code>{@see Ratio::equals()}</code> is true, because a ratio has no scale and is always held in
+     * lowest terms, so <code>4:2</code> and <code>2:1</code> give zero.</p>
+     *
+     * @param Ratio $other The ratio to compare against.
+     * @return int A negative number, zero, or a positive number.
+     */
+    public function compareTo(Ratio $other): int
+    {
+        return $this->proportion->compareTo(other: $other->proportion);
+    }
+
+    /**
      * Returns the first term of this ratio.
      *
      * @return BigInteger The antecedent, carrying the sign of the ratio.
@@ -210,5 +231,15 @@ final readonly class Ratio implements JsonSerializable
     public function toBigRational(): BigRational
     {
         return $this->proportion;
+    }
+
+    /**
+     * Returns this ratio as a string, when it is cast to one.
+     *
+     * @return string The text of <code>toString</code>.
+     */
+    public function __toString(): string
+    {
+        return $this->toString();
     }
 }

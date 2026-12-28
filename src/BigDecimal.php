@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TinyBlocks\Math;
 
+use Stringable;
 use TinyBlocks\Mapper\ScalarCodec;
 use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\ExponentOutOfRange;
@@ -13,8 +14,10 @@ use TinyBlocks\Math\Exceptions\NegativeExponent;
 use TinyBlocks\Math\Exceptions\NegativeRoot;
 use TinyBlocks\Math\Exceptions\NegativeWeight;
 use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
+use TinyBlocks\Math\Exceptions\PartsOutOfRange;
 use TinyBlocks\Math\Exceptions\ScaleOutOfRange;
-use TinyBlocks\Math\Internal\Allocations\Allocation;
+use TinyBlocks\Math\Internal\Allocations\Share;
+use TinyBlocks\Math\Internal\Allocations\Weights;
 use TinyBlocks\Math\Internal\Decimals\Digits;
 use TinyBlocks\Math\Internal\Decimals\Scale;
 use TinyBlocks\Math\Internal\Decimals\SquareRoot;
@@ -24,22 +27,22 @@ use TinyBlocks\Math\Internal\StructuralHash;
 /**
  * Arbitrary-precision decimal, held as an unscaled integer and a non-negative scale.
  *
- * <p>Addition, subtraction and multiplication are exact and never round. Division returns a
- * {@see BigRational}, so it is exact for every pair of operands and raises only on a zero divisor.
- * Rounding happens where the caller asks for it, by naming both a scale and a
- * {@see RoundingMode}.</p>
+ * <p>Addition, subtraction and multiplication are exact and never round.
+ * <code>{@see BigDecimal::dividedBy()}</code> returns a {@see BigRational}, so it is exact for every
+ * pair of operands and raises only on a zero divisor. Rounding happens where the caller asks for it,
+ * by naming both a scale and a {@see RoundingMode}.</p>
  *
  * <p>Scale propagates the way Java's <code>BigDecimal</code> specifies it: the maximum of the two
  * operands for addition and subtraction, their sum for multiplication, and the scale times the
  * exponent for a power.</p>
  */
 #[ScalarCodec(decode: 'fromString', encode: 'toString')]
-final readonly class BigDecimal implements Number
+final readonly class BigDecimal implements Number, Stringable
 {
     use NumberComparison;
 
-    private const string ONE = '1';
-    private const string ZERO = '0';
+    private const int ONE = 1;
+    private const int ZERO = 0;
 
     private function __construct(private Digits $digits)
     {
@@ -51,6 +54,9 @@ final readonly class BigDecimal implements Number
      * <p>Accepts positional notation such as <code>'19.99'</code> and scientific notation such as
      * <code>'1.5e-3'</code>. The scale of the result is the number of digits the literal carries
      * after the decimal point, so <code>'1.50'</code> keeps its trailing zero.</p>
+     *
+     * <p>Without strict types PHP cuts a float to an integer before the library sees it, so
+     * <code>19.99</code> becomes <code>19</code>.</p>
      *
      * @param string|int $value The literal to read.
      * @return BigDecimal The created instance.
@@ -85,13 +91,13 @@ final readonly class BigDecimal implements Number
     /**
      * Creates a BigDecimal from a native float.
      *
-     * <p>The only lossy entry point in the library, and named so. The float is read as the
+     * <p>The only entry point that reads a float, and named so. The float is read as the
      * shortest decimal that round-trips to the same float, so <code>0.1</code> becomes
      * <code>'0.1'</code> rather than its exact binary expansion. Prefer a string literal whenever
      * one is available.</p>
      *
-     * <p>The shortest form is found by widening the significant digits until the decimal casts back
-     * to the same float. Nothing here reads an ini directive, so the result is the same in every
+     * <p>PHP itself gives the shortest form, the one with the fewest digits that reads back as the
+     * same float. Nothing here reads an ini directive, so the result is the same in every
      * process.</p>
      *
      * @param float $value The float to read.
@@ -185,6 +191,38 @@ final readonly class BigDecimal implements Number
     }
 
     /**
+     * Splits this decimal into equal parts that sum back to it exactly.
+     *
+     * <p>The parts are the ones that <code>{@see BigDecimal::allocate()}</code> gives for equal
+     * weights. They differ by one unit of the scale at most, and the larger ones come first.</p>
+     *
+     * <p>To undo a split, negate its parts, because splitting the negative amount can put the cents
+     * in other parts.</p>
+     *
+     * @param int $parts The number of parts, at least one.
+     * @param int $scale The number of digits after the decimal point in every part.
+     * @return BigDecimals The parts, the larger ones first.
+     * @throws PartsOutOfRange If the number of parts is less than one.
+     * @throws InexactConversion If this decimal cannot be represented at the given scale.
+     * @throws ScaleOutOfRange If the scale is negative or beyond the supported range.
+     */
+    public function split(int $parts, int $scale): BigDecimals
+    {
+        if ($parts < 1) {
+            throw PartsOutOfRange::becausePartsAreBelowOne(parts: $parts);
+        }
+
+        $amount = $this->toScaleExact(scale: $scale)->digits;
+        $share = Share::of(total: (string)$parts, numerator: $amount->unscaled);
+        $larger = new BigDecimal(digits: Digits::of(scale: $amount->scale, unscaled: $share->raised()));
+        $smaller = new BigDecimal(digits: Digits::of(scale: $amount->scale, unscaled: $share->floor));
+
+        return BigDecimals::from(
+            ...array_pad(array_pad([], intval($share->remainder), $larger), $parts, $smaller)
+        );
+    }
+
+    /**
      * Tells whether this decimal holds the same digits and scale as another decimal.
      *
      * <p>Structural equality, so <code>1.0</code> does not equal <code>1.00</code>. For arithmetic
@@ -242,11 +280,15 @@ final readonly class BigDecimal implements Number
      *
      * @param int $scale The target number of digits after the decimal point.
      * @param RoundingMode $rounding The policy applied to the discarded digits.
-     * @return BigDecimal A new instance at the requested scale.
+     * @return BigDecimal The decimal at the requested scale, this same instance when it already has it.
      * @throws ScaleOutOfRange If the scale is negative or beyond the supported range.
      */
     public function toScale(int $scale, RoundingMode $rounding): BigDecimal
     {
+        if ($scale === $this->scale()) {
+            return $this;
+        }
+
         return new BigDecimal(
             digits: $this->digits->withScale(scale: Scale::of(value: $scale), roundingMode: $rounding)
         );
@@ -270,6 +312,9 @@ final readonly class BigDecimal implements Number
      * remainder, ties broken by position. Plain rounding cannot preserve the total, which is why
      * this exists.</p>
      *
+     * <p>To undo a split, negate its parts, because splitting the negative amount can put the cents
+     * in other parts.</p>
+     *
      * @param int $scale The number of digits after the decimal point in every part.
      * @param BigDecimals $weights The weights, in order, each of them non-negative.
      * @return BigDecimals The parts, in the order of the weights.
@@ -280,25 +325,16 @@ final readonly class BigDecimal implements Number
      */
     public function allocate(int $scale, BigDecimals $weights): BigDecimals
     {
-        $weighed = [];
+        $amount = $this->toScaleExact(scale: $scale)->digits;
+        $weighed = array_map(static fn(BigDecimal $weight): Digits => $weight->digits, $weights->all());
+        $settled = Weights::of(weights: $weighed)->sharesOf(amount: $amount->unscaled)->settled();
 
-        foreach ($weights as $weight) {
-            $weighed[] = $weight->digits;
-        }
-
-        $parts = [];
-
-        $allocated = new Allocation()->of(
-            scale: Scale::of(value: $scale),
-            amount: $this->toScaleExact(scale: $scale)->digits,
-            weights: $weighed
-        );
-
-        foreach ($allocated as $part) {
-            $parts[] = new BigDecimal(digits: $part);
-        }
-
-        return BigDecimals::from(...$parts);
+        return BigDecimals::from(...array_map(
+            static fn(string $unscaled): BigDecimal => new BigDecimal(
+                digits: Digits::of(scale: $amount->scale, unscaled: $unscaled)
+            ),
+            $settled
+        ));
     }
 
     /**
@@ -349,7 +385,7 @@ final readonly class BigDecimal implements Number
     public function dividedBy(BigDecimal $divisor): BigRational
     {
         if ($divisor->isZero()) {
-            throw DivisionByZero::becauseDivisorIsZero(dividend: $this->toBigRational()->toString());
+            throw DivisionByZero::becauseDivisorIsZero(dividend: $this->toString());
         }
 
         $scale = $this->digits->scale->greatest(other: $divisor->digits->scale);
@@ -409,6 +445,7 @@ final readonly class BigDecimal implements Number
      *
      * @param BigDecimal $multiplier The decimal to multiply by.
      * @return BigDecimal A new instance whose scale is the sum of the two.
+     * @throws ScaleOutOfRange If the scale of the result is beyond the supported range.
      */
     public function multipliedBy(BigDecimal $multiplier): BigDecimal
     {
@@ -423,26 +460,32 @@ final readonly class BigDecimal implements Number
      */
     public function toBigInteger(): BigInteger
     {
-        return BigInteger::of(value: $this->digits->value());
+        $scale = Scale::zero();
+
+        if (!$this->digits->fits(scale: $scale)) {
+            throw InexactConversion::becauseFractionalPartWouldBeLost(value: $this->toString());
+        }
+
+        $whole = $this->digits->withScale(scale: $scale, roundingMode: RoundingMode::Down);
+
+        return BigInteger::of(value: $whole->unscaled);
     }
 
     /**
      * Returns this decimal at another scale, without rounding.
      *
      * @param int $scale The target number of digits after the decimal point.
-     * @return BigDecimal A new instance at the requested scale.
+     * @return BigDecimal The decimal at the requested scale, this same instance when it already has it.
      * @throws InexactConversion If digits would be discarded.
      * @throws ScaleOutOfRange If the scale is negative or beyond the supported range.
      */
     public function toScaleExact(int $scale): BigDecimal
     {
-        $rescaled = $this->toScale(scale: $scale, rounding: RoundingMode::Down);
-
-        if ($rescaled->digits->compareTo(other: $this->digits) !== 0) {
+        if (!$this->digits->fits(scale: Scale::of(value: $scale))) {
             throw InexactConversion::becauseScaleIsTooSmall(scale: $scale, value: $this->toString());
         }
 
-        return $rescaled;
+        return $this->toScale(scale: $scale, rounding: RoundingMode::Down);
     }
 
     /**
@@ -479,6 +522,34 @@ final readonly class BigDecimal implements Number
     }
 
     /**
+     * Divides this decimal by another and rounds the quotient to the given scale.
+     *
+     * <p>Rounds once, from the exact quotient. For a division in the middle of a calculation use
+     * <code>{@see BigDecimal::dividedBy()}</code>, which keeps the result exact.</p>
+     *
+     * @param int $scale The number of digits after the decimal point in the result.
+     * @param BigDecimal $divisor The decimal to divide by, never zero.
+     * @param RoundingMode $rounding The policy applied to the discarded digits.
+     * @return BigDecimal A new instance holding the rounded quotient.
+     * @throws DivisionByZero If the divisor is zero.
+     * @throws ScaleOutOfRange If the scale is negative or beyond the supported range.
+     */
+    public function dividedToScale(int $scale, BigDecimal $divisor, RoundingMode $rounding): BigDecimal
+    {
+        if ($divisor->isZero()) {
+            throw DivisionByZero::becauseDivisorIsZero(dividend: $this->toString());
+        }
+
+        return new BigDecimal(
+            digits: $this->digits->dividedBy(
+                scale: Scale::of(value: $scale),
+                divisor: $divisor->digits,
+                roundingMode: $rounding
+            )
+        );
+    }
+
+    /**
      * Returns the fractional part of this decimal.
      *
      * @return BigDecimal A new instance at the same scale, carrying the sign of this decimal.
@@ -496,5 +567,15 @@ final readonly class BigDecimal implements Number
     public function withoutTrailingZeros(): BigDecimal
     {
         return new BigDecimal(digits: $this->digits->withoutTrailingZeros());
+    }
+
+    /**
+     * Returns this decimal as a string, when it is cast to one.
+     *
+     * @return string The text of <code>toString</code>.
+     */
+    public function __toString(): string
+    {
+        return $this->toString();
     }
 }

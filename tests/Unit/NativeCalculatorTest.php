@@ -216,7 +216,20 @@ final class NativeCalculatorTest extends TestCase
             'Below a square'  => ['radicand' => '8', 'expected' => '2'],
             'Exact square'    => ['radicand' => '9', 'expected' => '3'],
             'Single limb'     => ['radicand' => '999999999', 'expected' => '31622'],
-            'Across limbs'    => ['radicand' => '12345678901234567890123456789', 'expected' => '111111110611111']
+            'Across limbs'    => ['radicand' => '12345678901234567890123456789', 'expected' => '111111110611111'],
+            'Eighteen digits' => ['radicand' => '999999999999999999', 'expected' => '999999999'],
+            'Wide square'     => [
+                'radicand' => '152415787532388367501905199875019052100',
+                'expected' => '12345678901234567890'
+            ],
+            'Wide non-square' => [
+                'radicand' => '152415787532388367501905199875019052099',
+                'expected' => '12345678901234567889'
+            ],
+            'Beyond a float'  => [
+                'radicand' => str_pad('1', 401, '0'),
+                'expected' => str_pad('1', 201, '0')
+            ]
         ];
     }
 
@@ -316,6 +329,24 @@ final class NativeCalculatorTest extends TestCase
                 'denominator' => '987654321',
                 'quotient'    => '12499999887343749990',
                 'remainder'   => '156249999'
+            ],
+            'Exact across limbs'   => [
+                'numerator'   => '1219326311370217952237463801111263526900',
+                'denominator' => '98765432109876543210',
+                'quotient'    => '12345678901234567890',
+                'remainder'   => '0'
+            ],
+            'Single limb divisor'  => [
+                'numerator'   => '12345678901234567890123456789',
+                'denominator' => '1999999999',
+                'quotient'    => '6172839453703703671',
+                'remainder'   => '1827160460'
+            ],
+            'Largest limb'         => [
+                'numerator'   => '999999999999999999999999999',
+                'denominator' => '1000000000000000000',
+                'quotient'    => '999999999',
+                'remainder'   => '999999999999999999'
             ]
         ];
     }

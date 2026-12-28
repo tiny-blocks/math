@@ -16,11 +16,11 @@ use TinyBlocks\Math\RoundingMode;
 
 final readonly class Fraction
 {
-    private const string TWO = '2';
-    private const string FIVE = '5';
+    private const string ONE = '1';
     private const string ZERO = '0';
     private const string MINUS = '-';
     private const int BITS_PER_DIGIT = 4;
+    private const string DIGITS_PRIME_TO_TEN = '1379';
 
     private function __construct(public string $numerator, public string $denominator)
     {
@@ -38,6 +38,10 @@ final readonly class Fraction
             ? $numerator
             : $calculator->subtract(minuend: self::ZERO, subtrahend: $numerator);
         $divisor = new GreatestCommonDivisor()->of(left: ltrim($signed, self::MINUS), right: $positive);
+
+        if ($divisor === self::ONE) {
+            return new Fraction(numerator: $signed, denominator: $positive);
+        }
 
         return new Fraction(
             numerator: $calculator->quotient(numerator: $signed, denominator: $divisor),
@@ -95,12 +99,10 @@ final readonly class Fraction
 
     public function toDigits(Scale $scale, RoundingMode $roundingMode): Digits
     {
-        $calculator = Calculators::active();
-
         return Digits::of(
             scale: $scale,
             unscaled: new Rounding()->quotient(
-                numerator: $calculator->multiply(left: $this->numerator, right: Digits::tenTo(exponent: $scale->value)),
+                numerator: Digits::shifted(places: $scale->value, unscaled: $this->numerator),
                 denominator: $this->denominator,
                 roundingMode: $roundingMode
             )
@@ -127,19 +129,6 @@ final readonly class Fraction
         );
     }
 
-    public function exactScale(): Scale
-    {
-        if (!$this->hasTerminatingDecimal()) {
-            $template = '%s/%s';
-
-            throw NonTerminatingDecimal::becauseExpansionRepeats(
-                fraction: sprintf($template, $this->numerator, $this->denominator)
-            );
-        }
-
-        return Scale::of(value: max($this->factorCount(factor: self::TWO), $this->factorCount(factor: self::FIVE)));
-    }
-
     public function isNegative(): bool
     {
         return str_starts_with($this->numerator, self::MINUS);
@@ -154,20 +143,6 @@ final readonly class Fraction
         return Fraction::of(numerator: $this->denominator, denominator: $this->numerator);
     }
 
-    private function factorCount(string $factor): int
-    {
-        $calculator = Calculators::active();
-        $remaining = $this->denominator;
-        $count = 0;
-
-        while ($calculator->remainder(numerator: $remaining, denominator: $factor) === self::ZERO) {
-            $remaining = $calculator->quotient(numerator: $remaining, denominator: $factor);
-            $count++;
-        }
-
-        return $count;
-    }
-
     public function multipliedBy(Fraction $other): Fraction
     {
         $calculator = Calculators::active();
@@ -178,8 +153,42 @@ final readonly class Fraction
         );
     }
 
+    public function toExactDigits(): Digits
+    {
+        if (rtrim($this->denominator, self::ZERO) === self::ONE) {
+            return Digits::of(
+                scale: Scale::of(value: (strlen($this->denominator) - 1)),
+                unscaled: $this->numerator
+            );
+        }
+
+        if (!$this->hasTerminatingDecimal()) {
+            $template = '%s/%s';
+
+            throw NonTerminatingDecimal::becauseExpansionRepeats(
+                fraction: sprintf($template, $this->numerator, $this->denominator)
+            );
+        }
+
+        $places = (strlen($this->denominator) * self::BITS_PER_DIGIT);
+        $expanded = Calculators::active()->quotient(
+            numerator: Digits::shifted(places: $places, unscaled: $this->numerator),
+            denominator: $this->denominator
+        );
+        $unscaled = rtrim($expanded, self::ZERO);
+
+        return Digits::of(
+            scale: Scale::of(value: ($places - (strlen($expanded) - strlen($unscaled)))),
+            unscaled: $unscaled
+        );
+    }
+
     public function hasTerminatingDecimal(): bool
     {
+        if (str_contains(self::DIGITS_PRIME_TO_TEN, substr($this->denominator, -1))) {
+            return $this->denominator === self::ONE;
+        }
+
         $places = (strlen($this->denominator) * self::BITS_PER_DIGIT);
 
         return Calculators::active()->remainder(
