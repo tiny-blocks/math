@@ -2,8 +2,6 @@
 
 [![License](https://img.shields.io/badge/license-MIT-green)](https://github.com/tiny-blocks/math/blob/main/LICENSE)
 
-Documentation: [tiny-blocks.github.io/math](https://tiny-blocks.github.io/math/)
-
 * [Overview](#overview)
 * [Installation](#installation)
 * [How to use](#how-to-use)
@@ -89,6 +87,8 @@ and ratios that keep every digit.
 Rounding happens only where you ask for it, by naming a scale and a rounding mode. There is no global precision setting
 and no default rounding mode. Amounts here have no currency. For currency codes and their fraction digits, use
 [tiny-blocks/currency](https://github.com/tiny-blocks/currency).
+
+Documentation: [tiny-blocks.github.io/math](https://tiny-blocks.github.io/math/)
 
 ## Installation
 
