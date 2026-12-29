@@ -1,4 +1,7 @@
-# math redesign, resume state
+# math redesign, final state
+
+This is the record of the work that ended in version 4.0.0. Its numbers and lists of files are of that date. Read the
+[README](../../README.md) for the current behavior.
 
 ## Checklist
 
@@ -16,7 +19,7 @@
 
 ## Current position
 
-Complete. Every change is unstaged in the working tree, as instructed. No branch, commit, or tag was created.
+Complete and published as version 4.0.0. `UPGRADE.md` was removed in version 5.0.1.
 
 ## Gate results
 
@@ -61,7 +64,3 @@ Section 14 of the design document records the deviations from the approved propo
 - `BigRational::toRepeatingDecimalString`, for rendering `10/3` as `3.(3)`.
 - `BigInteger::modularInverse` and `modularPower`, which are the operations a GMP backend would accelerate most.
 - No change is needed in `doc/dependency-graph.svg` in the `tiny-blocks` meta repository: `tiny-blocks/math` still has no outgoing edge. That repository is not part of this checkout.
-
-## Next action
-
-None. Report the outcome.

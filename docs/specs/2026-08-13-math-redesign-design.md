@@ -1,6 +1,9 @@
 # tiny-blocks/math 2.0.0 design proposal
 
-Date: 2026-08-13. Status: approved and implemented. Supersedes the 1.x/3.x public surface entirely.
+Date: 2026-08-13. Status: approved, implemented, and published as version 4.0.0. The text calls that version 2.0.
+
+This is the record of the decisions of that date. Later versions changed some of the signatures and rules below, so read
+the [README](../../README.md) for the current behavior.
 
 ## 1. Why 2.0 exists
 
