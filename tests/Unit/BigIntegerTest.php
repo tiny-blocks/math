@@ -205,6 +205,9 @@ final class BigIntegerTest extends TestCase
 
         /** @Then it is a JSON string rather than a JSON number */
         self::assertSame('"9007199254740993"', $actual);
+
+        /** @And toJson gives the text of json_encode */
+        self::assertSame(json_encode($number), $number->toJson());
     }
 
     #[DataProvider('rootProvider')]

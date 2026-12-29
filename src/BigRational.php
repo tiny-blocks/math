@@ -15,6 +15,7 @@ use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
 use TinyBlocks\Math\Exceptions\ScaleOutOfRange;
 use TinyBlocks\Math\Internal\Decimals\Scale;
 use TinyBlocks\Math\Internal\Fractions\Fraction;
+use TinyBlocks\Math\Internal\JsonBehavior;
 use TinyBlocks\Math\Internal\NumberComparison;
 use TinyBlocks\Math\Internal\StructuralHash;
 
@@ -29,6 +30,7 @@ use TinyBlocks\Math\Internal\StructuralHash;
 #[ScalarCodec(decode: 'fromString', encode: 'toString')]
 final readonly class BigRational implements Number, Stringable
 {
+    use JsonBehavior;
     use NumberComparison;
 
     private const string ONE = '1';
@@ -194,6 +196,16 @@ final readonly class BigRational implements Number, Stringable
     public function isZero(): bool
     {
         return $this->fraction->isZero();
+    }
+
+    /**
+     * Returns this fraction as JSON, the form <code>json_encode</code> writes.
+     *
+     * @return string The canonical string form, quotes included.
+     */
+    public function toJson(): string
+    {
+        return json_encode($this->toString(), JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -372,16 +384,6 @@ final readonly class BigRational implements Number, Stringable
         }
 
         return $this->numerator();
-    }
-
-    /**
-     * Returns this fraction as a JSON string.
-     *
-     * @return string The canonical string form.
-     */
-    public function jsonSerialize(): string
-    {
-        return $this->toString();
     }
 
     /**

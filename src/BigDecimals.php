@@ -120,6 +120,16 @@ final readonly class BigDecimals implements Countable, IteratorAggregate, JsonSe
     }
 
     /**
+     * Returns this collection as JSON, the form <code>json_encode</code> writes.
+     *
+     * @return string The canonical string form of every decimal, in order, as an array of strings.
+     */
+    public function toJson(): string
+    {
+        return json_encode($this->jsonSerialize(), JSON_THROW_ON_ERROR);
+    }
+
+    /**
      * Returns a deterministic hash of this collection.
      *
      * <p>Agrees with <code>{@see BigDecimals::equals()}</code>, so two equal collections share a hash.</p>

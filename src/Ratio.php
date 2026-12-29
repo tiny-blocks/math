@@ -11,6 +11,7 @@ use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\InexactConversion;
 use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
 use TinyBlocks\Math\Exceptions\ScaleOutOfRange;
+use TinyBlocks\Math\Internal\JsonBehavior;
 use TinyBlocks\Math\Internal\StructuralHash;
 
 /**
@@ -26,6 +27,8 @@ use TinyBlocks\Math\Internal\StructuralHash;
 #[ScalarCodec(decode: 'from', encode: 'toString')]
 final readonly class Ratio implements Stringable, JsonSerializable
 {
+    use JsonBehavior;
+
     private const string HUNDRED = '100';
     private const string SEPARATOR = ':';
 
@@ -110,6 +113,16 @@ final readonly class Ratio implements Stringable, JsonSerializable
     public function equals(Ratio $other): bool
     {
         return $other->proportion->equals(other: $this->proportion);
+    }
+
+    /**
+     * Returns this ratio as JSON, the form <code>json_encode</code> writes.
+     *
+     * @return string The canonical string form, quotes included, such as <code>"16:9"</code>.
+     */
+    public function toJson(): string
+    {
+        return json_encode($this->toString(), JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -211,16 +224,6 @@ final readonly class Ratio implements Stringable, JsonSerializable
                 ->toDecimal(scale: $scale, rounding: $rounding)
                 ->toString()
         );
-    }
-
-    /**
-     * Returns this ratio as a JSON string.
-     *
-     * @return string The canonical string form, such as <code>16:9</code>.
-     */
-    public function jsonSerialize(): string
-    {
-        return $this->toString();
     }
 
     /**

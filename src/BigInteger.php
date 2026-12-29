@@ -17,6 +17,7 @@ use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
 use TinyBlocks\Math\Exceptions\ScaleOutOfRange;
 use TinyBlocks\Math\Internal\Bases\PositionalBase;
 use TinyBlocks\Math\Internal\Decimals\Digits;
+use TinyBlocks\Math\Internal\JsonBehavior;
 use TinyBlocks\Math\Internal\NumberComparison;
 use TinyBlocks\Math\Internal\StructuralHash;
 
@@ -31,6 +32,7 @@ use TinyBlocks\Math\Internal\StructuralHash;
 #[ScalarCodec(decode: 'fromString', encode: 'toString')]
 final readonly class BigInteger implements Number, Stringable
 {
+    use JsonBehavior;
     use NumberComparison;
 
     private const int ONE = 1;
@@ -243,6 +245,16 @@ final readonly class BigInteger implements Number, Stringable
     }
 
     /**
+     * Returns this integer as JSON, the form <code>json_encode</code> writes.
+     *
+     * @return string The canonical string form, quotes included.
+     */
+    public function toJson(): string
+    {
+        return json_encode($this->toString(), JSON_THROW_ON_ERROR);
+    }
+
+    /**
      * Returns this integer with the opposite sign.
      *
      * @return BigInteger A new instance with the sign flipped.
@@ -375,16 +387,6 @@ final readonly class BigInteger implements Number, Stringable
     public function toBigDecimal(): BigDecimal
     {
         return BigDecimal::ofUnscaledValue(scale: 0, unscaled: $this);
-    }
-
-    /**
-     * Returns this integer as a JSON string.
-     *
-     * @return string The canonical string form.
-     */
-    public function jsonSerialize(): string
-    {
-        return $this->toString();
     }
 
     /**

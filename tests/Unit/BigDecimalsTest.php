@@ -150,6 +150,9 @@ final class BigDecimalsTest extends TestCase
         self::assertSame(['1.50', '2.00'], $actual);
         self::assertSame('["1.50","2.00"]', json_encode($decimals));
         self::assertEquals($decimals, BigDecimals::of(...$actual));
+
+        /** @And toJson gives the text of json_encode */
+        self::assertSame(json_encode($decimals), $decimals->toJson());
     }
 
     public static function sumProvider(): array
