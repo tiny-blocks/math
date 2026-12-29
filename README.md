@@ -2,6 +2,8 @@
 
 [![License](https://img.shields.io/badge/license-MIT-green)](https://github.com/tiny-blocks/math/blob/main/LICENSE)
 
+Documentation: [tiny-blocks.github.io/math](https://tiny-blocks.github.io/math/)
+
 * [Overview](#overview)
 * [Installation](#installation)
 * [How to use](#how-to-use)
