@@ -133,6 +133,9 @@ final class BigRationalTest extends TestCase
 
         /** @Then it is a JSON string carrying the slash */
         self::assertSame('"3\/4"', $actual);
+
+        /** @And toJson gives the text of json_encode */
+        self::assertSame(json_encode($fraction), $fraction->toJson());
     }
 
     #[DataProvider('powerProvider')]

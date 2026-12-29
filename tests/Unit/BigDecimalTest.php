@@ -101,6 +101,9 @@ final class BigDecimalTest extends TestCase
 
         /** @Then it is a JSON string so the trailing zero survives */
         self::assertSame('"1.50"', $actual);
+
+        /** @And toJson gives the text of json_encode */
+        self::assertSame(json_encode($amount), $amount->toJson());
     }
 
     #[DataProvider('splitProvider')]

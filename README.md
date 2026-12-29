@@ -806,6 +806,12 @@ json_encode(['price' => BigDecimal::of(value: '1.50'), 'tax' => Percentage::of(v
 # {"price":"1.50","tax":"12.5%"}
 ```
 
+Each of these types also has `toJson`, which returns the same JSON as text.
+
+```php
+Percentage::of(value: '12.5')->toJson(); # "12.5%"
+```
+
 #### Mapper
 
 [tiny-blocks/mapper](https://github.com/tiny-blocks/mapper) writes the same form and reads it back. It is a separate

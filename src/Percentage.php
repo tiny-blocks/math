@@ -9,6 +9,7 @@ use Stringable;
 use TinyBlocks\Mapper\ScalarCodec;
 use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
 use TinyBlocks\Math\Exceptions\ScaleOutOfRange;
+use TinyBlocks\Math\Internal\JsonBehavior;
 use TinyBlocks\Math\Internal\StructuralHash;
 
 /**
@@ -25,6 +26,8 @@ use TinyBlocks\Math\Internal\StructuralHash;
 #[ScalarCodec(decode: 'fromString', encode: 'toString')]
 final readonly class Percentage implements Stringable, JsonSerializable
 {
+    use JsonBehavior;
+
     private const string SIGN = '%';
     private const string ZERO = '0';
     private const int PLACES_IN_A_HUNDRED = 2;
@@ -135,6 +138,16 @@ final readonly class Percentage implements Stringable, JsonSerializable
     public function isZero(): bool
     {
         return $this->percent->isZero();
+    }
+
+    /**
+     * Returns this percentage as JSON, the form <code>json_encode</code> writes.
+     *
+     * @return string The canonical string form, percent sign and quotes included.
+     */
+    public function toJson(): string
+    {
+        return json_encode($this->toString(), JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -272,16 +285,6 @@ final readonly class Percentage implements Stringable, JsonSerializable
     public function isGreaterThan(Percentage $other): bool
     {
         return $this->percent->isGreaterThan(other: $other->percent);
-    }
-
-    /**
-     * Returns this percentage as a JSON string.
-     *
-     * @return string The canonical string form, percent sign included.
-     */
-    public function jsonSerialize(): string
-    {
-        return $this->toString();
     }
 
     /**
