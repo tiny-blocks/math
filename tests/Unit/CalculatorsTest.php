@@ -133,7 +133,7 @@ final class CalculatorsTest extends TestCase
         /** @When the amount is allocated in three equal parts */
         $actual = $amount->allocate(scale: 2, weights: BigDecimals::of(1, 1, 1));
 
-        /** @Then the parts differ by one cent at most and no cent is lost */
+        /** @Then the parts differ by one cent at most, and no cent is lost */
         self::assertSame(['-33.33', '-33.33', '-33.34'], $actual->jsonSerialize());
         self::assertSame('-100.00', $actual->sum()->toString());
     }

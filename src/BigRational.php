@@ -122,7 +122,7 @@ final readonly class BigRational implements Number, Stringable
     /**
      * Creates a BigRational from a numerator and a denominator.
      *
-     * <p>The result is reduced to the lowest terms and the sign is carried by the numerator.</p>
+     * <p>The result is reduced to the lowest terms, and the sign is carried by the numerator.</p>
      *
      * @param BigInteger $numerator The numerator.
      * @param BigInteger $denominator The denominator, never zero.
@@ -180,7 +180,7 @@ final readonly class BigRational implements Number, Stringable
     /**
      * Tells whether this fraction holds the same numerator and denominator as another fraction.
      *
-     * <p>Structural equality. Because a fraction is always stored in lowest terms, two instances
+     * <p>Structural equality. Because a fraction is always stored in the lowest terms, two instances
      * holding the same value are always equal. To compare against a number of another type, use
      * <code>{@see Number::isEqualTo()}</code>.</p>
      *

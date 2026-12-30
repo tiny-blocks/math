@@ -9,7 +9,7 @@ use JsonSerializable;
 /**
  * Contract shared by every number this library produces.
  *
- * <p>Two notions of sameness live here and they are deliberately named apart.
+ * <p>Two notions of sameness live here, and they are deliberately named apart.
  * <code>isEqualTo</code> is arithmetic and works across types, so <code>1.0</code> and
  * <code>1.00</code> are equal. Each implementation also carries an <code>equals</code> of its own,
  * typed to its exact class, which is structural and reads the representation, so the same pair is
@@ -85,7 +85,7 @@ interface Number extends JsonSerializable
     /**
      * Tells whether this number has the same value as another.
      *
-     * <p>Arithmetic equality, so scale is irrelevant and the two numbers need not share a type.
+     * <p>Arithmetic equality, so scale is irrelevant, and the two numbers need not share a type.
      * For structural equality that distinguishes <code>1.0</code> from <code>1.00</code>, use the
      * implementation's own <code>equals</code>, which accepts only its exact type.</p>
      *
