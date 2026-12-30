@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace TinyBlocks\Math\Internal\Fractions;
 
-use TinyBlocks\Math\Calculators;
 use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\NonTerminatingDecimal;
+use TinyBlocks\Math\Internal\Arithmetic;
 use TinyBlocks\Math\Internal\Decimals\Digits;
 use TinyBlocks\Math\Internal\Decimals\Rounding;
 use TinyBlocks\Math\Internal\Decimals\Scale;
@@ -14,51 +14,47 @@ use TinyBlocks\Math\Internal\Exponent;
 use TinyBlocks\Math\Internal\GreatestCommonDivisor;
 use TinyBlocks\Math\RoundingMode;
 
+use function strlen;
+
 final readonly class Fraction
 {
     private const string ONE = '1';
     private const string ZERO = '0';
-    private const string MINUS = '-';
     private const int BITS_PER_DIGIT = 4;
     private const string DIGITS_PRIME_TO_TEN = '1379';
 
-    private function __construct(public string $numerator, public string $denominator)
+    private function __construct(public int|string $numerator, public int|string $denominator)
     {
     }
 
-    public static function of(string $numerator, string $denominator): Fraction
+    public static function of(int|string $numerator, int|string $denominator): Fraction
     {
-        if ($denominator === self::ZERO) {
-            throw DivisionByZero::becauseDenominatorIsZero(numerator: $numerator);
+        if ($denominator === 0) {
+            throw DivisionByZero::becauseDenominatorIsZero(numerator: (string)$numerator);
         }
 
-        $calculator = Calculators::active();
-        $positive = ltrim($denominator, self::MINUS);
-        $signed = $positive === $denominator
-            ? $numerator
-            : $calculator->subtract(minuend: self::ZERO, subtrahend: $numerator);
-        $divisor = new GreatestCommonDivisor()->of(left: ltrim($signed, self::MINUS), right: $positive);
+        $positive = Arithmetic::absolute(value: $denominator);
+        $signed = Arithmetic::isNegative(value: $denominator) ? Arithmetic::negated(value: $numerator) : $numerator;
+        $divisor = GreatestCommonDivisor::of(left: Arithmetic::absolute(value: $signed), right: $positive);
 
-        if ($divisor === self::ONE) {
+        if ($divisor === 1) {
             return new Fraction(numerator: $signed, denominator: $positive);
         }
 
         return new Fraction(
-            numerator: $calculator->quotient(numerator: $signed, denominator: $divisor),
-            denominator: $calculator->quotient(numerator: $positive, denominator: $divisor)
+            numerator: Arithmetic::quotient(numerator: $signed, denominator: $divisor),
+            denominator: Arithmetic::quotient(numerator: $positive, denominator: $divisor)
         );
     }
 
     public function plus(Fraction $other): Fraction
     {
-        $calculator = Calculators::active();
-
         return Fraction::of(
-            numerator: $calculator->add(
-                left: $calculator->multiply(left: $this->numerator, right: $other->denominator),
-                right: $calculator->multiply(left: $other->numerator, right: $this->denominator)
+            numerator: Arithmetic::add(
+                left: Arithmetic::multiply(left: $this->numerator, right: $other->denominator),
+                right: Arithmetic::multiply(left: $other->numerator, right: $this->denominator)
             ),
-            denominator: $calculator->multiply(left: $this->denominator, right: $other->denominator)
+            denominator: Arithmetic::multiply(left: $this->denominator, right: $other->denominator)
         );
     }
 
@@ -69,40 +65,39 @@ final readonly class Fraction
 
     public function power(int $exponent): Fraction
     {
-        $calculator = Calculators::active();
         $bounded = Exponent::of(value: $exponent);
         $base = $exponent < 0 ? $this->reciprocal() : $this;
 
         return new Fraction(
-            numerator: $calculator->power(base: $base->numerator, exponent: $bounded->magnitude),
-            denominator: $calculator->power(base: $base->denominator, exponent: $bounded->magnitude)
+            numerator: Arithmetic::power(base: $base->numerator, exponent: $bounded->magnitude),
+            denominator: Arithmetic::power(base: $base->denominator, exponent: $bounded->magnitude)
         );
     }
 
     public function isZero(): bool
     {
-        return $this->numerator === self::ZERO;
+        return $this->numerator === 0;
     }
 
     public function negated(): Fraction
     {
         return new Fraction(
-            numerator: Calculators::active()->subtract(minuend: self::ZERO, subtrahend: $this->numerator),
+            numerator: Arithmetic::negated(value: $this->numerator),
             denominator: $this->denominator
         );
     }
 
     public function absolute(): Fraction
     {
-        return new Fraction(numerator: ltrim($this->numerator, self::MINUS), denominator: $this->denominator);
+        return new Fraction(numerator: Arithmetic::absolute(value: $this->numerator), denominator: $this->denominator);
     }
 
-    public function toDigits(Scale $scale, RoundingMode $roundingMode): Digits
+    public function toDigits(int $scale, RoundingMode $roundingMode): Digits
     {
         return Digits::of(
             scale: $scale,
-            unscaled: new Rounding()->quotient(
-                numerator: Digits::shifted(places: $scale->value, unscaled: $this->numerator),
+            unscaled: Rounding::quotient(
+                numerator: Arithmetic::shifted(value: $this->numerator, places: $scale),
                 denominator: $this->denominator,
                 roundingMode: $roundingMode
             )
@@ -111,27 +106,23 @@ final readonly class Fraction
 
     public function compareTo(Fraction $other): int
     {
-        $calculator = Calculators::active();
-
-        return $calculator->compare(
-            left: $calculator->multiply(left: $this->numerator, right: $other->denominator),
-            right: $calculator->multiply(left: $other->numerator, right: $this->denominator)
+        return Arithmetic::compare(
+            left: Arithmetic::multiply(left: $this->numerator, right: $other->denominator),
+            right: Arithmetic::multiply(left: $other->numerator, right: $this->denominator)
         );
     }
 
     public function dividedBy(Fraction $other): Fraction
     {
-        $calculator = Calculators::active();
-
         return Fraction::of(
-            numerator: $calculator->multiply(left: $this->numerator, right: $other->denominator),
-            denominator: $calculator->multiply(left: $this->denominator, right: $other->numerator)
+            numerator: Arithmetic::multiply(left: $this->numerator, right: $other->denominator),
+            denominator: Arithmetic::multiply(left: $this->denominator, right: $other->numerator)
         );
     }
 
     public function isNegative(): bool
     {
-        return str_starts_with($this->numerator, self::MINUS);
+        return Arithmetic::isNegative(value: $this->numerator);
     }
 
     public function reciprocal(): Fraction
@@ -145,19 +136,19 @@ final readonly class Fraction
 
     public function multipliedBy(Fraction $other): Fraction
     {
-        $calculator = Calculators::active();
-
         return Fraction::of(
-            numerator: $calculator->multiply(left: $this->numerator, right: $other->numerator),
-            denominator: $calculator->multiply(left: $this->denominator, right: $other->denominator)
+            numerator: Arithmetic::multiply(left: $this->numerator, right: $other->numerator),
+            denominator: Arithmetic::multiply(left: $this->denominator, right: $other->denominator)
         );
     }
 
     public function toExactDigits(): Digits
     {
-        if (rtrim($this->denominator, self::ZERO) === self::ONE) {
+        $divisor = (string)$this->denominator;
+
+        if (rtrim($divisor, self::ZERO) === self::ONE) {
             return Digits::of(
-                scale: Scale::of(value: (strlen($this->denominator) - 1)),
+                scale: Scale::bounded(value: (strlen($divisor) - 1)),
                 unscaled: $this->numerator
             );
         }
@@ -170,30 +161,45 @@ final readonly class Fraction
             );
         }
 
-        $places = (strlen($this->denominator) * self::BITS_PER_DIGIT);
-        $expanded = Calculators::active()->quotient(
-            numerator: Digits::shifted(places: $places, unscaled: $this->numerator),
+        $places = (strlen($divisor) * self::BITS_PER_DIGIT);
+        $expanded = (string)Arithmetic::quotient(
+            numerator: Arithmetic::shifted(value: $this->numerator, places: $places),
             denominator: $this->denominator
         );
         $unscaled = rtrim($expanded, self::ZERO);
 
         return Digits::of(
-            scale: Scale::of(value: ($places - (strlen($expanded) - strlen($unscaled)))),
-            unscaled: $unscaled
+            scale: Scale::bounded(value: ($places - (strlen($expanded) - strlen($unscaled)))),
+            unscaled: Arithmetic::compact(text: $unscaled)
         );
     }
 
     public function hasTerminatingDecimal(): bool
     {
-        if (str_contains(self::DIGITS_PRIME_TO_TEN, substr($this->denominator, -1))) {
-            return $this->denominator === self::ONE;
+        $divisor = (string)$this->denominator;
+
+        if (str_contains(self::DIGITS_PRIME_TO_TEN, substr($divisor, -1))) {
+            return $divisor === self::ONE;
         }
 
-        $places = (strlen($this->denominator) * self::BITS_PER_DIGIT);
+        $places = (strlen($divisor) * self::BITS_PER_DIGIT);
 
-        return Calculators::active()->remainder(
-            numerator: Digits::tenTo(exponent: $places),
+        return Arithmetic::remainder(
+            numerator: Arithmetic::tenTo(exponent: $places),
             denominator: $this->denominator
-        ) === self::ZERO;
+        ) === 0;
+    }
+
+    /** @return array{numerator: string, denominator: string} */
+    public function __serialize(): array
+    {
+        return ['numerator' => (string)$this->numerator, 'denominator' => (string)$this->denominator];
+    }
+
+    /** @param array{numerator: string, denominator: string} $data */
+    public function __unserialize(array $data): void
+    {
+        $this->numerator = Arithmetic::compact(text: $data['numerator']);
+        $this->denominator = Arithmetic::compact(text: $data['denominator']);
     }
 }

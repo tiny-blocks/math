@@ -4,42 +4,36 @@ declare(strict_types=1);
 
 namespace TinyBlocks\Math\Internal\Decimals;
 
-use TinyBlocks\Math\Calculators;
+use TinyBlocks\Math\Internal\Arithmetic;
 use TinyBlocks\Math\RoundingMode;
 
 final readonly class SquareRoot
 {
-    private const string ONE = '1';
-    private const string TWO = '2';
-    private const string FOUR = '4';
-
-    public function of(Scale $scale, Digits $radicand, RoundingMode $roundingMode): Digits
+    public static function of(int $scale, Digits $radicand, RoundingMode $roundingMode): Digits
     {
-        $calculator = Calculators::active();
-        $numerator = $radicand->shiftedBy(places: ($scale->value * 2));
-        $denominator = $radicand->scaleFactor();
-        $whole = $calculator->squareRoot(
-            radicand: $calculator->quotient(numerator: $numerator, denominator: $denominator)
+        $places = (($scale * 2) - $radicand->scale);
+        $missing = max(0, -$places);
+        $quadruple = Arithmetic::shifted(
+            value: Arithmetic::multiply(left: 4, right: $radicand->unscaled),
+            places: max(0, $places)
         );
-        $exact = $calculator->multiply(left: $calculator->multiply(left: $whole, right: $whole), right: $denominator);
+        $doubled = Arithmetic::squareRoot(radicand: Arithmetic::shortened(value: $quadruple, places: $missing));
+        $square = Arithmetic::multiply(left: $doubled, right: $doubled);
+        $isExact = Arithmetic::shifted(value: $square, places: $missing) === $quadruple;
+        $reachesHalf = !Arithmetic::isEven(value: $doubled);
+        $passesHalf = $reachesHalf && !$isExact;
+        $whole = Arithmetic::quotient(numerator: $doubled, denominator: 2);
 
-        if ($calculator->compare(left: $numerator, right: $exact) === 0) {
+        if ($isExact && !$reachesHalf) {
             return Digits::of(scale: $scale, unscaled: $whole);
         }
 
-        $halfway = $calculator->add(left: $calculator->multiply(left: $whole, right: self::TWO), right: self::ONE);
-
         return Digits::of(
             scale: $scale,
-            unscaled: new Rounding()->nearest(
+            unscaled: Rounding::nearest(
                 whole: $whole,
-                comparison: $calculator->compare(
-                    left: $calculator->multiply(left: self::FOUR, right: $numerator),
-                    right: $calculator->multiply(
-                        left: $calculator->multiply(left: $halfway, right: $halfway),
-                        right: $denominator
-                    )
-                ),
+                comparison: ($passesHalf <=> !$reachesHalf),
+                isNegative: false,
                 roundingMode: $roundingMode
             )
         );

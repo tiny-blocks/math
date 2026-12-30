@@ -7,8 +7,17 @@ namespace TinyBlocks\Math\Internal\Bases;
 use TinyBlocks\Math\Calculators;
 use TinyBlocks\Math\Exceptions\BaseOutOfRange;
 use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
+use TinyBlocks\Math\Internal\Arithmetic;
 use TinyBlocks\Math\Internal\Decimals\Digits;
-use TinyBlocks\Math\Internal\Decimals\Scale;
+
+use function base_convert;
+use function intval;
+use function is_string;
+use function log;
+use function str_pad;
+use function strlen;
+use function strval;
+use function substr_replace;
 
 final readonly class PositionalBase
 {
@@ -19,8 +28,7 @@ final readonly class PositionalBase
     private const int MAXIMUM = 36;
     private const int MINIMUM = 2;
     private const string ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
-    private const int GROUP_WIDTH = PHP_INT_SIZE === 8 ? 11 : 5;
-    private const int NATIVE_LENGTH = PHP_INT_SIZE === 8 ? 18 : 9;
+    private const int GROUP_BITS = PHP_INT_SIZE === 8 ? 62 : 30;
 
     private function __construct(private int $base)
     {
@@ -36,26 +44,26 @@ final readonly class PositionalBase
 
     public function toText(Digits $digits): string
     {
+        $text = '';
+        $width = $this->groupWidth();
+        $divisor = strval(($this->base ** $width));
+        $remaining = Arithmetic::absolute(value: $digits->unscaled);
         $calculator = Calculators::active();
-        $remaining = ltrim($digits->unscaled, self::MINUS);
-        $divisor = strval(($this->base ** self::GROUP_WIDTH));
-        $groups = [];
 
-        while (strlen($remaining) > self::NATIVE_LENGTH) {
-            $group = $calculator->remainder(numerator: $remaining, denominator: $divisor);
-            $groups[] = str_pad(
-                base_convert($group, self::DECIMAL, $this->base),
-                self::GROUP_WIDTH,
-                self::ZERO,
-                STR_PAD_LEFT
+        while (is_string($remaining)) {
+            $quotient = $calculator->quotient(numerator: $remaining, denominator: $divisor);
+            $group = $calculator->subtract(
+                minuend: $remaining,
+                subtrahend: $calculator->multiply(left: $quotient, right: $divisor)
             );
-            $remaining = $calculator->quotient(numerator: $remaining, denominator: $divisor);
+            $padded = str_pad(base_convert($group, self::DECIMAL, $this->base), $width, self::ZERO, STR_PAD_LEFT);
+            $text = substr_replace($text, $padded, 0, 0);
+            $remaining = Arithmetic::compact(text: $quotient);
         }
 
-        $groups[] = base_convert($remaining, self::DECIMAL, $this->base);
-        $groups[] = $digits->isNegative() ? self::MINUS : '';
+        $text = substr_replace($text, base_convert((string)$remaining, self::DECIMAL, $this->base), 0, 0);
 
-        return implode('', array_reverse($groups));
+        return $digits->isNegative() ? substr_replace($text, self::MINUS, 0, 0) : $text;
     }
 
     public function toDigits(string $value): Digits
@@ -68,21 +76,26 @@ final readonly class PositionalBase
             throw NumberNotWellFormed::becauseValueIsNotNumeric(value: $value);
         }
 
-        $calculator = Calculators::active();
-        $multiplier = strval(($this->base ** self::GROUP_WIDTH));
-        $groups = array_reverse(str_split(strrev($magnitude), self::GROUP_WIDTH));
-        $unscaled = strval(intval(strrev(array_shift($groups)), $this->base));
+        $width = $this->groupWidth();
+        $multiplier = ($this->base ** $width);
+        $groups = array_reverse(str_split(strrev($magnitude), $width));
+        $unscaled = intval(strrev(array_shift($groups)), $this->base);
 
         foreach ($groups as $group) {
-            $unscaled = $calculator->add(
-                left: $calculator->multiply(left: $unscaled, right: $multiplier),
-                right: strval(intval(strrev($group), $this->base))
+            $unscaled = Arithmetic::add(
+                left: Arithmetic::multiply(left: $unscaled, right: $multiplier),
+                right: intval(strrev($group), $this->base)
             );
         }
 
         return Digits::of(
-            scale: Scale::zero(),
-            unscaled: $isNegative ? $calculator->subtract(minuend: self::ZERO, subtrahend: $unscaled) : $unscaled
+            scale: 0,
+            unscaled: $isNegative ? Arithmetic::negated(value: $unscaled) : $unscaled
         );
+    }
+
+    private function groupWidth(): int
+    {
+        return intval((self::GROUP_BITS / log($this->base, 2)));
     }
 }

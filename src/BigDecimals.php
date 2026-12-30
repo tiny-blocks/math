@@ -10,6 +10,7 @@ use JsonSerializable;
 use TinyBlocks\Mapper\Factory;
 use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
 use TinyBlocks\Math\Exceptions\ScaleOutOfRange;
+use TinyBlocks\Math\Internal\JsonListBehavior;
 use TinyBlocks\Math\Internal\StructuralHash;
 use Traversable;
 
@@ -25,6 +26,8 @@ use Traversable;
 #[Factory(method: 'from')]
 final readonly class BigDecimals implements Countable, IteratorAggregate, JsonSerializable
 {
+    use JsonListBehavior;
+
     private const string SEPARATOR = ',';
 
     /** @var list<BigDecimal> */
@@ -126,7 +129,10 @@ final readonly class BigDecimals implements Countable, IteratorAggregate, JsonSe
      */
     public function toJson(): string
     {
-        return json_encode($this->jsonSerialize(), JSON_THROW_ON_ERROR);
+        $template = '[%s]';
+        $decimals = array_map(static fn(BigDecimal $value): string => $value->toJson(), $this->values);
+
+        return sprintf($template, implode(self::SEPARATOR, $decimals));
     }
 
     /**
@@ -152,18 +158,5 @@ final readonly class BigDecimals implements Countable, IteratorAggregate, JsonSe
     public function getIterator(): Traversable
     {
         yield from $this->values;
-    }
-
-    /**
-     * Returns this collection as a JSON array of strings.
-     *
-     * <p>Strings rather than JSON numbers, for the reason {@see Number::jsonSerialize()} gives. The
-     * array reads back through <code>{@see BigDecimals::of()}</code>.</p>
-     *
-     * @return list<string> The canonical string form of every decimal, in order.
-     */
-    public function jsonSerialize(): array
-    {
-        return array_map(static fn(BigDecimal $value): string => $value->toString(), $this->values);
     }
 }

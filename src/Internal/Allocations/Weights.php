@@ -4,61 +4,52 @@ declare(strict_types=1);
 
 namespace TinyBlocks\Math\Internal\Allocations;
 
-use TinyBlocks\Math\Calculators;
 use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\NegativeWeight;
+use TinyBlocks\Math\Internal\Arithmetic;
 use TinyBlocks\Math\Internal\Decimals\Digits;
-use TinyBlocks\Math\Internal\Decimals\Scale;
 
 final readonly class Weights
 {
-    private const string ZERO = '0';
-
-    /** @param list<string> $units */
-    private function __construct(private string $total, private array $units)
+    /** @param list<int|string> $units */
+    private function __construct(private int|string $total, private array $units)
     {
     }
 
     /** @param list<Digits> $weights */
     public static function of(array $weights): Weights
     {
-        $common = Scale::zero();
+        $total = Digits::from(value: 0);
 
         foreach ($weights as $weight) {
             if ($weight->isNegative()) {
                 throw NegativeWeight::becauseWeightIsNegative(weight: $weight->value());
             }
 
-            $common = $common->greatest(other: $weight->scale);
+            $total = $total->plus(other: $weight);
         }
 
-        $total = self::ZERO;
-        $units = [];
-        $calculator = Calculators::active();
-
-        foreach ($weights as $weight) {
-            $aligned = $weight->alignedTo(scale: $common);
-            $total = $calculator->add(left: $total, right: $aligned);
-            $units[] = $aligned;
-        }
-
-        if ($total === self::ZERO) {
+        if ($total->isZero()) {
             throw DivisionByZero::becauseWeightsSumToZero();
         }
 
-        return new Weights(total: $total, units: $units);
+        return new Weights(
+            total: $total->unscaled,
+            units: array_map(
+                static fn(Digits $weight): int|string => $weight->alignedTo(scale: $total->scale),
+                $weights
+            )
+        );
     }
 
-    public function sharesOf(string $amount): Shares
+    public function sharesOf(int|string $amount): Shares
     {
-        $calculator = Calculators::active();
-
         return Shares::of(
             amount: $amount,
             shares: array_map(
-                fn(string $weight): Share => Share::of(
+                fn(int|string $weight): Share => Share::of(
                     total: $this->total,
-                    numerator: $calculator->multiply(left: $amount, right: $weight)
+                    numerator: Arithmetic::multiply(left: $amount, right: $weight)
                 ),
                 $this->units
             )

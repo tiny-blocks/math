@@ -18,6 +18,7 @@ use TinyBlocks\Math\Exceptions\PartsOutOfRange;
 use TinyBlocks\Math\Exceptions\ScaleOutOfRange;
 use TinyBlocks\Math\Internal\Allocations\Share;
 use TinyBlocks\Math\Internal\Allocations\Weights;
+use TinyBlocks\Math\Internal\Arithmetic;
 use TinyBlocks\Math\Internal\Decimals\Digits;
 use TinyBlocks\Math\Internal\Decimals\Scale;
 use TinyBlocks\Math\Internal\Decimals\SquareRoot;
@@ -138,7 +139,10 @@ final readonly class BigDecimal implements Number, Stringable
     public static function ofUnscaledValue(int $scale, BigInteger $unscaled): BigDecimal
     {
         return new BigDecimal(
-            digits: Digits::of(scale: Scale::of(value: $scale), unscaled: $unscaled->toString())
+            digits: Digits::of(
+                scale: Scale::bounded(value: $scale),
+                unscaled: Arithmetic::compact(text: $unscaled->toString())
+            )
         );
     }
 
@@ -189,7 +193,7 @@ final readonly class BigDecimal implements Number, Stringable
      */
     public function scale(): int
     {
-        return $this->digits->scale->value;
+        return $this->digits->scale;
     }
 
     /**
@@ -215,7 +219,7 @@ final readonly class BigDecimal implements Number, Stringable
         }
 
         $amount = $this->toScaleExact(scale: $scale)->digits;
-        $share = Share::of(total: (string)$parts, numerator: $amount->unscaled);
+        $share = Share::of(total: $parts, numerator: $amount->unscaled);
         $larger = new BigDecimal(digits: Digits::of(scale: $amount->scale, unscaled: $share->raised()));
         $smaller = new BigDecimal(digits: Digits::of(scale: $amount->scale, unscaled: $share->floor));
 
@@ -237,7 +241,7 @@ final readonly class BigDecimal implements Number, Stringable
     public function equals(BigDecimal $other): bool
     {
         return $other->digits->unscaled === $this->digits->unscaled
-            && $other->digits->scale->equals(other: $this->digits->scale);
+            && $other->digits->scale === $this->digits->scale;
     }
 
     /**
@@ -257,7 +261,9 @@ final readonly class BigDecimal implements Number, Stringable
      */
     public function toJson(): string
     {
-        return json_encode($this->toString(), JSON_THROW_ON_ERROR);
+        $template = '"%s"';
+
+        return sprintf($template, $this->toString());
     }
 
     /**
@@ -297,12 +303,12 @@ final readonly class BigDecimal implements Number, Stringable
      */
     public function toScale(int $scale, RoundingMode $rounding): BigDecimal
     {
-        if ($scale === $this->scale()) {
+        if ($scale === $this->digits->scale) {
             return $this;
         }
 
         return new BigDecimal(
-            digits: $this->digits->withScale(scale: Scale::of(value: $scale), roundingMode: $rounding)
+            digits: $this->digits->withScale(scale: Scale::bounded(value: $scale), roundingMode: $rounding)
         );
     }
 
@@ -342,7 +348,7 @@ final readonly class BigDecimal implements Number, Stringable
         $settled = Weights::of(weights: $weighed)->sharesOf(amount: $amount->unscaled)->settled();
 
         return BigDecimals::from(...array_map(
-            static fn(string $unscaled): BigDecimal => new BigDecimal(
+            static fn(int|string $unscaled): BigDecimal => new BigDecimal(
                 digits: Digits::of(scale: $amount->scale, unscaled: $unscaled)
             ),
             $settled
@@ -400,7 +406,7 @@ final readonly class BigDecimal implements Number, Stringable
             throw DivisionByZero::becauseDivisorIsZero(dividend: $this->toString());
         }
 
-        $scale = $this->digits->scale->greatest(other: $divisor->digits->scale);
+        $scale = max($this->digits->scale, $divisor->digits->scale);
 
         return BigRational::ofFraction(
             numerator: BigInteger::of(value: $this->digits->alignedTo(scale: $scale)),
@@ -434,8 +440,8 @@ final readonly class BigDecimal implements Number, Stringable
         }
 
         return new BigDecimal(
-            digits: new SquareRoot()->of(
-                scale: Scale::of(value: $scale),
+            digits: SquareRoot::of(
+                scale: Scale::bounded(value: $scale),
                 radicand: $this->digits,
                 roundingMode: $rounding
             )
@@ -472,13 +478,11 @@ final readonly class BigDecimal implements Number, Stringable
      */
     public function toBigInteger(): BigInteger
     {
-        $scale = Scale::zero();
-
-        if (!$this->digits->fits(scale: $scale)) {
+        if (!$this->digits->fits(scale: 0)) {
             throw InexactConversion::becauseFractionalPartWouldBeLost(value: $this->toString());
         }
 
-        $whole = $this->digits->withScale(scale: $scale, roundingMode: RoundingMode::Down);
+        $whole = $this->digits->withScale(scale: 0, roundingMode: RoundingMode::Down);
 
         return BigInteger::of(value: $whole->unscaled);
     }
@@ -493,7 +497,7 @@ final readonly class BigDecimal implements Number, Stringable
      */
     public function toScaleExact(int $scale): BigDecimal
     {
-        if (!$this->digits->fits(scale: Scale::of(value: $scale))) {
+        if (!$this->digits->fits(scale: Scale::bounded(value: $scale))) {
             throw InexactConversion::becauseScaleIsTooSmall(scale: $scale, value: $this->toString());
         }
 
@@ -544,7 +548,7 @@ final readonly class BigDecimal implements Number, Stringable
 
         return new BigDecimal(
             digits: $this->digits->dividedBy(
-                scale: Scale::of(value: $scale),
+                scale: Scale::bounded(value: $scale),
                 divisor: $divisor->digits,
                 roundingMode: $rounding
             )

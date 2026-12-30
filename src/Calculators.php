@@ -21,6 +21,9 @@ use TinyBlocks\Math\Internal\Backends\NativeCalculator;
  * A backend is checked when it is registered rather than when it is used, so a bootstrap mistake
  * surfaces at bootstrap.</p>
  *
+ * <p>The backend is asked only when an operand or the result does not fit a native integer. Everything
+ * smaller is calculated by PHP itself, which gives the same digits without the cost of the engine.</p>
+ *
  * <p>What is swapped here is a stateless, pure engine, so a replacement changes how fast a result
  * is produced and never what the result is.</p>
  */

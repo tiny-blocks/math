@@ -15,6 +15,11 @@ parameters:
         - identifier: argument.type
           path: src/Internal/Backends/Magnitude.php
           count: 1
+        # A base is within 2 and 36, so a group of digits is never empty. PHPStan cannot prove it from a logarithm.
+        - identifier: argument.type
+          path: src/Internal/Bases/PositionalBase.php
+          count: 1
+
         # PHPDoc is prohibited inside tests/, so data provider return types are suppressed here
         # rather than annotated.
         - identifier: missingType.iterableValue

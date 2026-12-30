@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace TinyBlocks\Math\Internal\Allocations;
 
-use TinyBlocks\Math\Calculators;
+use TinyBlocks\Math\Internal\Arithmetic;
+
+use function intval;
 
 final readonly class Shares
 {
@@ -14,12 +16,11 @@ final readonly class Shares
     }
 
     /** @param list<Share> $shares */
-    public static function of(string $amount, array $shares): Shares
+    public static function of(int|string $amount, array $shares): Shares
     {
-        $calculator = Calculators::active();
         $leftover = array_reduce(
             $shares,
-            static fn(string $carry, Share $share): string => $calculator->subtract(
+            static fn(int|string $carry, Share $share): int|string => Arithmetic::subtract(
                 minuend: $carry,
                 subtrahend: $share->floor
             ),
@@ -29,7 +30,7 @@ final readonly class Shares
         return new Shares(shares: $shares, leftover: intval($leftover));
     }
 
-    /** @return list<string> */
+    /** @return list<int|string> */
     public function settled(): array
     {
         $settled = [];

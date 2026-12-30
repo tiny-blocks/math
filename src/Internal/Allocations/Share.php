@@ -4,40 +4,39 @@ declare(strict_types=1);
 
 namespace TinyBlocks\Math\Internal\Allocations;
 
-use TinyBlocks\Math\Calculators;
+use TinyBlocks\Math\Internal\Arithmetic;
+
+use function strlen;
 
 final readonly class Share
 {
-    private const string ONE = '1';
     private const string ZERO = '0';
-    private const string MINUS = '-';
 
-    private function __construct(public string $floor, public string $remainder)
+    private function __construct(public int|string $floor, public string $remainder)
     {
     }
 
-    public static function of(string $total, string $numerator): Share
+    public static function of(int|string $total, int|string $numerator): Share
     {
-        $calculator = Calculators::active();
-        $floor = $calculator->quotient(numerator: $numerator, denominator: $total);
-        $remainder = $calculator->subtract(
+        $floor = Arithmetic::quotient(numerator: $numerator, denominator: $total);
+        $remainder = Arithmetic::subtract(
             minuend: $numerator,
-            subtrahend: $calculator->multiply(left: $floor, right: $total)
+            subtrahend: Arithmetic::multiply(left: $floor, right: $total)
         );
 
-        if (str_starts_with($remainder, self::MINUS)) {
-            $floor = $calculator->subtract(minuend: $floor, subtrahend: self::ONE);
-            $remainder = $calculator->add(left: $remainder, right: $total);
+        if (Arithmetic::isNegative(value: $remainder)) {
+            $floor = Arithmetic::subtract(minuend: $floor, subtrahend: 1);
+            $remainder = Arithmetic::add(left: $remainder, right: $total);
         }
 
         return new Share(
             floor: $floor,
-            remainder: str_pad($remainder, strlen($total), self::ZERO, STR_PAD_LEFT)
+            remainder: str_pad((string)$remainder, strlen((string)$total), self::ZERO, STR_PAD_LEFT)
         );
     }
 
-    public function raised(): string
+    public function raised(): int|string
     {
-        return Calculators::active()->add(left: $this->floor, right: self::ONE);
+        return Arithmetic::add(left: $this->floor, right: 1);
     }
 }

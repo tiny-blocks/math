@@ -13,9 +13,6 @@ final readonly class Scale
 
     private function __construct(public int $value)
     {
-        if ($this->value < self::MINIMUM || $this->value > self::MAXIMUM) {
-            throw ScaleOutOfRange::becauseValueIsOutsideBounds(value: $this->value, maximum: self::MAXIMUM);
-        }
     }
 
     public static function of(int $value): Scale
@@ -23,33 +20,12 @@ final readonly class Scale
         return new Scale(value: $value);
     }
 
-    public static function zero(): Scale
+    public static function bounded(int $value): int
     {
-        return new Scale(value: self::MINIMUM);
-    }
+        if ($value < self::MINIMUM || $value > self::MAXIMUM) {
+            throw ScaleOutOfRange::becauseValueIsOutsideBounds(value: $value, maximum: self::MAXIMUM);
+        }
 
-    public function plus(Scale $other): Scale
-    {
-        return new Scale(value: ($this->value + $other->value));
-    }
-
-    public function equals(Scale $other): bool
-    {
-        return $this->value === $other->value;
-    }
-
-    public function greatest(Scale $other): Scale
-    {
-        return max($this, $other);
-    }
-
-    public function placesFrom(Scale $other): int
-    {
-        return ($this->value - $other->value);
-    }
-
-    public function multipliedBy(int $factor): Scale
-    {
-        return new Scale(value: ($this->value * $factor));
+        return $value;
     }
 }

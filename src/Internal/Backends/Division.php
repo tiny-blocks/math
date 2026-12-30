@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace TinyBlocks\Math\Internal\Backends;
 
+use function intval;
+
 final readonly class Division
 {
     private const int ONCE = 1;

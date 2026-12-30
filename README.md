@@ -856,8 +856,9 @@ text alone when it is a property of another object.
 
 ### Calculation backend
 
-The library uses `bcmath` when the extension is loaded, and pure PHP on 64-bit integers when it is not. Install the
-extension on hosts that calculate a lot or use very large numbers.
+The library calculates with native integers while the digits of a number fit one, about 18 digits. Beyond that, it uses
+`bcmath` when the extension is loaded, and pure PHP when it is not. The results are the same in every case. Install the
+extension on hosts that use very large numbers.
 
 #### Calculators
 
@@ -865,7 +866,7 @@ Controls which backend the process uses.
 
 | Method                  | Result                                                                                 |
 |-------------------------|----------------------------------------------------------------------------------------|
-| `active()`              | The backend in use. It is chosen in the first calculation.                             |
+| `active()`              | The backend in use. It is chosen the first time a number does not fit an integer.      |
 | `register(calculator:)` | Replaces the backend for the whole process. Call it once, when the application starts. |
 | `reset()`               | Returns to the automatic choice.                                                       |
 

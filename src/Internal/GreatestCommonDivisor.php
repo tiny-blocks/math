@@ -6,30 +6,31 @@ namespace TinyBlocks\Math\Internal;
 
 use TinyBlocks\Math\Calculators;
 
+use function intval;
+use function is_string;
+
 final readonly class GreatestCommonDivisor
 {
-    private const string ZERO = '0';
-    private const int NATIVE_LENGTH = PHP_INT_SIZE === 8 ? 18 : 9;
-
-    public function of(string $left, string $right): string
+    public static function of(int|string $left, int|string $right): int|string
     {
         $calculator = Calculators::active();
 
-        while (strlen($right) > self::NATIVE_LENGTH) {
-            [$left, $right] = [$right, $calculator->remainder(numerator: $left, denominator: $right)];
+        while (is_string($right)) {
+            $remainder = $calculator->remainder(numerator: (string)$left, denominator: $right);
+            [$left, $right] = [$right, Arithmetic::compact(text: $remainder)];
         }
 
-        if ($right === self::ZERO) {
+        if ($right === 0) {
             return $left;
         }
 
-        $divisor = intval($right);
-        $remainder = intval($calculator->remainder(numerator: $left, denominator: $right));
+        $divisor = $right;
+        $remainder = intval(Arithmetic::remainder(numerator: $left, denominator: $right));
 
         while ($remainder !== 0) {
             [$divisor, $remainder] = [$remainder, ($divisor % $remainder)];
         }
 
-        return strval($divisor);
+        return $divisor;
     }
 }

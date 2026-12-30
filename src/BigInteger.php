@@ -61,7 +61,7 @@ final readonly class BigInteger implements Number, Stringable
     {
         $digits = Digits::integral(value: $value);
 
-        if ($digits->scale->value > 0) {
+        if ($digits->scale > 0) {
             throw InexactConversion::becauseFractionalPartWouldBeLost(value: (string)$value);
         }
 
@@ -251,7 +251,9 @@ final readonly class BigInteger implements Number, Stringable
      */
     public function toJson(): string
     {
-        return json_encode($this->toString(), JSON_THROW_ON_ERROR);
+        $template = '"%s"';
+
+        return sprintf($template, $this->toString());
     }
 
     /**

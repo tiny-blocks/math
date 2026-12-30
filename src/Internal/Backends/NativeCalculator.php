@@ -10,6 +10,11 @@ use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\NegativeExponent;
 use TinyBlocks\Math\Exceptions\NegativeRoot;
 
+use function floatval;
+use function intval;
+use function strlen;
+use function strval;
+
 final readonly class NativeCalculator implements Calculator
 {
     private const string ZERO = '0';

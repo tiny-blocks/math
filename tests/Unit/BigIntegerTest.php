@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Test\TinyBlocks\Math\Unit;
 
+use Closure;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
@@ -532,6 +533,20 @@ final class BigIntegerTest extends TestCase
         $number->toInt();
     }
 
+    #[DataProvider('nativeBoundaryProvider')]
+    public function testArithmeticWhenItCrossesTheNativeRangeThenNoDigitIsLost(
+        string $expected,
+        Closure $operation
+    ): void {
+        /** @Given an operation whose operands or result sit at the limits of a native integer */
+
+        /** @When it runs */
+        $actual = $operation();
+
+        /** @Then the result is exact on both sides of the limit */
+        self::assertSame($expected, $actual);
+    }
+
     public function testOfWhenLiteralEndsWithALineBreakThenNumberNotWellFormed(): void
     {
         /** @Given an integer followed by a line break */
@@ -567,6 +582,23 @@ final class BigIntegerTest extends TestCase
 
         /** @When it is converted to a native integer */
         $number->toInt();
+    }
+
+    #[DataProvider('rootOperationProvider')]
+    #[RequiresPhpExtension('bcmath')]
+    public function testSquareRootWhenAFloatHoldsTheRootThenTheBackendIsNotAsked(int $value, int $operations): void
+    {
+        /** @Given a backend that records what it is asked for */
+        $calculator = new CountingCalculatorMock();
+
+        /** @And that backend registered for the process */
+        Calculators::register(calculator: $calculator);
+
+        /** @When a square root is taken */
+        BigInteger::of(value: $value)->squareRoot();
+
+        /** @Then the backend is asked only past the integers whose root a float gives exactly */
+        self::assertSame($operations, $calculator->operations());
     }
 
     public function testFromBaseWhenBaseIsAboveTheSupportedRangeThenBaseOutOfRange(): void
@@ -606,23 +638,6 @@ final class BigIntegerTest extends TestCase
         BigInteger::fromBase(base: $base, value: '1');
     }
 
-    #[RequiresPhpExtension('bcmath')]
-    public function testGreatestCommonDivisorWhenValuesFitTheNativeRangeThenReducesOnce(): void
-    {
-        /** @Given a backend that records what it is asked for */
-        $calculator = new CountingCalculatorMock();
-
-        /** @And that backend registered for the process */
-        Calculators::register(calculator: $calculator);
-
-        /** @When the divisor of two integers with eighteen digits is taken */
-        BigInteger::of(value: 679891637638612258)
-            ->greatestCommonDivisor(other: BigInteger::of(value: 420196140727489673));
-
-        /** @Then the backend is asked for a single remainder */
-        self::assertSame(1, $calculator->operations());
-    }
-
     public function testPowerWhenExponentExceedsTheMagnitudeCeilingThenExponentOutOfRange(): void
     {
         /** @Given an integer */
@@ -634,6 +649,23 @@ final class BigIntegerTest extends TestCase
 
         /** @When it is raised to an exponent beyond the supported magnitude */
         $number->power(exponent: 2147483648);
+    }
+
+    #[RequiresPhpExtension('bcmath')]
+    public function testGreatestCommonDivisorWhenOneValueExceedsTheNativeRangeThenReducesOnce(): void
+    {
+        /** @Given a backend that records what it is asked for */
+        $calculator = new CountingCalculatorMock();
+
+        /** @And that backend registered for the process */
+        Calculators::register(calculator: $calculator);
+
+        /** @When the divisor of an integer with thirty digits and another with eighteen is taken */
+        BigInteger::of(value: '679891637638612258679891637638')
+            ->greatestCommonDivisor(other: BigInteger::of(value: 420196140727489673));
+
+        /** @Then the backend is asked for a single remainder */
+        self::assertSame(1, $calculator->operations());
     }
 
     public static function rootProvider(): array
@@ -808,6 +840,79 @@ final class BigIntegerTest extends TestCase
                 'value'    => '246913578024691357802469135780',
                 'other'    => '370370367037037036703703703670',
                 'expected' => '123456789012345678901234567890'
+            ]
+        ];
+    }
+
+    public static function rootOperationProvider(): array
+    {
+        return [
+            'Zero'              => ['value' => 0, 'operations' => 0],
+            'Below the limit'   => ['value' => 4503599627370495, 'operations' => 0],
+            'Reaches the limit' => ['value' => 4503599627370496, 'operations' => 1]
+        ];
+    }
+
+    public static function nativeBoundaryProvider(): array
+    {
+        $two = BigInteger::of(value: 2);
+        $one = BigInteger::one();
+        $minusOne = BigInteger::of(value: -1);
+        $largest = BigInteger::of(value: PHP_INT_MAX);
+        $smallest = BigInteger::of(value: PHP_INT_MIN);
+
+        return [
+            'Power within the range'      => [
+                'expected'  => '4611686018427387904',
+                'operation' => static fn(): string => $two->power(exponent: 62)->toString()
+            ],
+            'Power past the range'        => [
+                'expected'  => '9223372036854775808',
+                'operation' => static fn(): string => $two->power(exponent: 63)->toString()
+            ],
+            'Sum past the largest'        => [
+                'expected'  => '9223372036854775808',
+                'operation' => static fn(): string => $largest->plus(addend: $one)->toString()
+            ],
+            'Back to the largest'         => [
+                'expected'  => '9223372036854775807',
+                'operation' => static fn(): string => $largest->plus(addend: $one)->minus(subtrahend: $one)->toString()
+            ],
+            'Sum back to the largest'     => [
+                'expected'  => '9223372036854775807',
+                'operation' => static fn(): string => $largest->plus(addend: $one)->plus(addend: $minusOne)->toString()
+            ],
+            'Product past the largest'    => [
+                'expected'  => '18446744073709551614',
+                'operation' => static fn(): string => $largest->multipliedBy(multiplier: $two)->toString()
+            ],
+            'Smallest negated'            => [
+                'expected'  => '9223372036854775808',
+                'operation' => static fn(): string => $smallest->negated()->toString()
+            ],
+            'Smallest without sign'       => [
+                'expected'  => '9223372036854775808',
+                'operation' => static fn(): string => $smallest->absolute()->toString()
+            ],
+            'Difference past the least'   => [
+                'expected'  => '-9223372036854775809',
+                'operation' => static fn(): string => $smallest->minus(subtrahend: $one)->toString()
+            ],
+            'Back to the smallest'        => [
+                'expected'  => '-9223372036854775808',
+                'operation' => static fn(): string => $smallest->minus(subtrahend: $one)->plus(addend: $one)->toString()
+            ],
+            'Smallest over minus one'     => [
+                'expected'  => '9223372036854775808',
+                'operation' => static fn(): string => $smallest->quotient(divisor: $one->negated())->toString()
+            ],
+            'Smallest rest by minus one'  => [
+                'expected'  => '0',
+                'operation' => static fn(): string => $smallest->remainder(divisor: $one->negated())->toString()
+            ],
+            'Smallest divisor with itself' => [
+                'expected'  => '9223372036854775808',
+                'operation' => static fn(): string => $smallest->greatestCommonDivisor(other: $smallest)->toString()
             ]
         ];
     }

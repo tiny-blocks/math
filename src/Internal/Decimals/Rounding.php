@@ -4,77 +4,72 @@ declare(strict_types=1);
 
 namespace TinyBlocks\Math\Internal\Decimals;
 
-use TinyBlocks\Math\Calculators;
+use TinyBlocks\Math\Internal\Arithmetic;
 use TinyBlocks\Math\RoundingMode;
 
 final readonly class Rounding
 {
-    private const string ONE = '1';
-    private const string TWO = '2';
     private const string FIVE = '5';
     private const string ZERO = '0';
     private const string MINUS = '-';
-    private const string MINUS_ONE = '-1';
-    private const string MINUS_ZERO = '-0';
 
-    public function nearest(string $whole, int $comparison, RoundingMode $roundingMode): string
-    {
-        $kept = $whole === self::MINUS_ZERO ? self::ZERO : $whole;
-        $isNegative = str_starts_with($whole, self::MINUS);
+    public static function nearest(
+        int|string $whole,
+        int $comparison,
+        bool $isNegative,
+        RoundingMode $roundingMode
+    ): int|string {
         $roundsAwayFromZero = $roundingMode->roundsAwayFromZero(
-            isEven: Digits::of(scale: Scale::zero(), unscaled: $kept)->isEven(),
+            isEven: Arithmetic::isEven(value: $whole),
             comparison: $comparison,
             isNegative: $isNegative
         );
-        $unit = $isNegative ? self::MINUS_ONE : self::ONE;
 
-        return $roundsAwayFromZero ? Calculators::active()->add(left: $kept, right: $unit) : $kept;
+        return $roundsAwayFromZero ? Arithmetic::add(left: $whole, right: ($isNegative ? -1 : 1)) : $whole;
     }
 
-    public function trimmed(string $value, int $places, RoundingMode $roundingMode): string
+    public static function trimmed(int|string $value, int $places, RoundingMode $roundingMode): int|string
     {
-        $magnitude = ltrim($value, self::MINUS);
-        $padded = str_pad($magnitude, ($places + 1), self::ZERO, STR_PAD_LEFT);
-        $kept = substr($padded, 0, -$places);
-        $whole = $magnitude === $value ? $kept : substr_replace($kept, self::MINUS, 0, 0);
+        $isNegative = Arithmetic::isNegative(value: $value);
+        $padded = str_pad(ltrim((string)$value, self::MINUS), $places, self::ZERO, STR_PAD_LEFT);
+        $kept = Arithmetic::compact(text: substr($padded, 0, -$places));
+        $whole = $isNegative ? Arithmetic::negated(value: $kept) : $kept;
         $discarded = rtrim(substr($padded, -$places), self::ZERO);
 
         if ($discarded === '') {
             return $whole;
         }
 
-        return $this->nearest(
+        return Rounding::nearest(
             whole: $whole,
             comparison: strcmp($discarded, self::FIVE),
+            isNegative: $isNegative,
             roundingMode: $roundingMode
         );
     }
 
-    public function quotient(string $numerator, string $denominator, RoundingMode $roundingMode): string
-    {
-        $calculator = Calculators::active();
-        $whole = $calculator->quotient(numerator: $numerator, denominator: $denominator);
-        $remainder = $calculator->subtract(
+    public static function quotient(
+        int|string $numerator,
+        int|string $denominator,
+        RoundingMode $roundingMode
+    ): int|string {
+        $whole = Arithmetic::quotient(numerator: $numerator, denominator: $denominator);
+        $remainder = Arithmetic::subtract(
             minuend: $numerator,
-            subtrahend: $calculator->multiply(left: $whole, right: $denominator)
+            subtrahend: Arithmetic::multiply(left: $whole, right: $denominator)
         );
 
-        if ($remainder === self::ZERO) {
+        if ($remainder === 0) {
             return $whole;
         }
 
-        $template = '%s%s';
-
-        return $this->nearest(
-            whole: sprintf(
-                $template,
-                str_starts_with($numerator, self::MINUS) ? self::MINUS : '',
-                ltrim($whole, self::MINUS)
-            ),
-            comparison: $calculator->compare(
-                left: $calculator->multiply(left: ltrim($remainder, self::MINUS), right: self::TWO),
+        return Rounding::nearest(
+            whole: $whole,
+            comparison: Arithmetic::compare(
+                left: Arithmetic::multiply(left: Arithmetic::absolute(value: $remainder), right: 2),
                 right: $denominator
             ),
+            isNegative: Arithmetic::isNegative(value: $numerator),
             roundingMode: $roundingMode
         );
     }
