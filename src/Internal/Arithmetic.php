@@ -8,6 +8,7 @@ use TinyBlocks\Math\Calculators;
 
 use function intval;
 use function is_int;
+use function strcmp;
 use function strlen;
 use function strval;
 
@@ -56,10 +57,11 @@ final readonly class Arithmetic
     public static function compact(string $text): int|string
     {
         $length = strlen($text);
-        $isNative = $length < self::UNCERTAIN_LENGTH
-            || ($length <= self::LONGEST_LENGTH && Arithmetic::isWithinLimits(text: $text));
+        $limit = $length === self::LONGEST_LENGTH ? self::SMALLEST : self::LARGEST;
 
-        return $isNative ? intval($text) : $text;
+        return $length < self::UNCERTAIN_LENGTH || ($length <= self::LONGEST_LENGTH && strcmp($text, $limit) <= 0)
+            ? intval($text)
+            : $text;
     }
 
     public static function compare(int|string $left, int|string $right): int
@@ -71,7 +73,13 @@ final readonly class Arithmetic
 
     public static function negated(int|string $value): int|string
     {
-        return Arithmetic::subtract(minuend: self::ZERO, subtrahend: $value);
+        if (is_int($value)) {
+            return Arithmetic::subtract(minuend: self::ZERO, subtrahend: $value);
+        }
+
+        return str_starts_with($value, self::MINUS)
+            ? substr($value, 1)
+            : Arithmetic::compact(text: substr_replace($value, self::MINUS, 0, 0));
     }
 
     public static function shifted(int|string $value, int $places): int|string
@@ -163,12 +171,5 @@ final readonly class Arithmetic
         return is_int($radicand) && $radicand >= self::ZERO && $radicand < self::EXACT_FLOAT_ROOT
             ? intval(sqrt($radicand))
             : Arithmetic::compact(text: Calculators::active()->squareRoot(radicand: (string)$radicand));
-    }
-
-    private static function isWithinLimits(string $text): bool
-    {
-        $limit = str_starts_with($text, self::MINUS) ? self::SMALLEST : self::LARGEST;
-
-        return ((strlen($text) <=> strlen($limit)) ?: strcmp($text, $limit)) <= 0;
     }
 }

@@ -120,6 +120,21 @@ final class BigDecimalsTest extends TestCase
         BigDecimals::of($value);
     }
 
+    public function testOfWhenArgumentsAreNamedThenTheCollectionStaysAList(): void
+    {
+        /** @Given two literals bound to named arguments */
+        $literals = ['first' => '1.50', 'second' => '2.25'];
+
+        /** @When a collection is built from them */
+        $actual = BigDecimals::of(...$literals);
+
+        /** @Then the names are dropped and the collection stays an ordered list */
+        self::assertSame(
+            ['1.50', '2.25'],
+            array_map(static fn(BigDecimal $part): string => $part->toString(), $actual->all())
+        );
+    }
+
     public function testFromWhenArgumentsAreNamedThenTheCollectionStaysAList(): void
     {
         /** @Given a decimal bound to a named argument */

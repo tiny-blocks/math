@@ -1192,6 +1192,16 @@ final class BigDecimalTest extends TestCase
                 'amount'   => '0.01',
                 'weights'  => BigDecimals::of('9', '89', '2'),
                 'expected' => ['0.00', '0.01', '0.00']
+            ],
+            'Leftovers on ties'   => [
+                'amount'   => '0.03',
+                'weights'  => BigDecimals::of('1', '1', '1', '1', '1'),
+                'expected' => ['0.01', '0.01', '0.01', '0.00', '0.00']
+            ],
+            'Long remainders'     => [
+                'amount'   => '0.01',
+                'weights'  => BigDecimals::of('99999999999999999999999', '100000000000000000000000'),
+                'expected' => ['0.00', '0.01']
             ]
         ];
     }

@@ -30,12 +30,9 @@ final readonly class BigDecimals implements Countable, IteratorAggregate, JsonSe
 
     private const string SEPARATOR = ',';
 
-    /** @var list<BigDecimal> */
-    private array $values;
-
-    private function __construct(BigDecimal ...$values)
+    /** @param list<BigDecimal> $values */
+    private function __construct(private array $values)
     {
-        $this->values = array_values($values);
     }
 
     /**
@@ -51,9 +48,9 @@ final readonly class BigDecimals implements Countable, IteratorAggregate, JsonSe
      */
     public static function of(string|int ...$values): BigDecimals
     {
-        return new BigDecimals(...array_map(
+        return new BigDecimals(values: array_map(
             static fn(string|int $value): BigDecimal => BigDecimal::of(value: $value),
-            $values
+            array_values($values)
         ));
     }
 
@@ -65,7 +62,7 @@ final readonly class BigDecimals implements Countable, IteratorAggregate, JsonSe
      */
     public static function from(BigDecimal ...$values): BigDecimals
     {
-        return new BigDecimals(...$values);
+        return new BigDecimals(values: array_values($values));
     }
 
     /**
