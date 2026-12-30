@@ -11,11 +11,11 @@ use TinyBlocks\Math\Internal\Backends\NativeCalculator;
 
 final readonly class CanonicalCalculatorMock implements Calculator
 {
+    use NativeDelegationMock;
+
     private const string CANONICAL = '/^(?:0|-?[1-9]\d*)$/D';
 
     private Closure $canonical;
-
-    private NativeCalculator $delegate;
 
     public function __construct()
     {
@@ -28,11 +28,6 @@ final readonly class CanonicalCalculatorMock implements Calculator
     public function add(string $left, string $right): string
     {
         return $this->delegate->add(...array_map($this->canonical, [$left, $right]));
-    }
-
-    public function power(string $base, int $exponent): string
-    {
-        return $this->delegate->power(base: $base, exponent: $exponent);
     }
 
     public function compare(string $left, string $right): int
@@ -58,15 +53,5 @@ final readonly class CanonicalCalculatorMock implements Calculator
     public function remainder(string $numerator, string $denominator): string
     {
         return $this->delegate->remainder(...array_map($this->canonical, [$numerator, $denominator]));
-    }
-
-    public function squareRoot(string $radicand): string
-    {
-        return $this->delegate->squareRoot(radicand: $radicand);
-    }
-
-    public function isAvailable(): bool
-    {
-        return $this->delegate->isAvailable();
     }
 }

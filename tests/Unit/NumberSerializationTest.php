@@ -78,6 +78,18 @@ final class NumberSerializationTest extends TestCase
         self::assertSame($expected, $actual);
     }
 
+    #[DataProvider('storedDataProvider')]
+    public function testSerializeThenAnEarlierVersionReadsTheSameForm(string $payload, object $expected): void
+    {
+        /** @Given a value and the serialized form that version 5.1.0 of the library gives it */
+
+        /** @When it is serialized */
+        $actual = serialize($expected);
+
+        /** @Then the form is the same */
+        self::assertSame($payload, $actual);
+    }
+
     #[DataProvider('decimalsDataProvider')]
     public function testToObjectWhenDecimalsAreWrittenThenTheyAreReadBack(BigDecimals $weights): void
     {

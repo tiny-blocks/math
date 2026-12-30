@@ -6,6 +6,10 @@ namespace TinyBlocks\Math\Internal\Backends;
 
 use DivisionByZeroError;
 
+use function floatval;
+use function intval;
+use function strlen;
+
 final readonly class Magnitude
 {
     public const int BASE = 1000000000;

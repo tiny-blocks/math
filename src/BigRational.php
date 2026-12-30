@@ -13,6 +13,7 @@ use TinyBlocks\Math\Exceptions\IntegerOverflow;
 use TinyBlocks\Math\Exceptions\NonTerminatingDecimal;
 use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
 use TinyBlocks\Math\Exceptions\ScaleOutOfRange;
+use TinyBlocks\Math\Internal\Arithmetic;
 use TinyBlocks\Math\Internal\Decimals\Scale;
 use TinyBlocks\Math\Internal\Fractions\Fraction;
 use TinyBlocks\Math\Internal\JsonBehavior;
@@ -37,6 +38,7 @@ final readonly class BigRational implements Number, Stringable
     private const string ZERO = '0';
     private const string SEPARATOR = '/';
     private const int FLOAT_SCALE = 341;
+    private const string ESCAPED_SEPARATOR = '\\/';
 
     private function __construct(private Fraction $fraction)
     {
@@ -130,7 +132,10 @@ final readonly class BigRational implements Number, Stringable
     public static function ofFraction(BigInteger $numerator, BigInteger $denominator): BigRational
     {
         return new BigRational(
-            fraction: Fraction::of(numerator: $numerator->toString(), denominator: $denominator->toString())
+            fraction: Fraction::of(
+                numerator: Arithmetic::compact(text: $numerator->toString()),
+                denominator: Arithmetic::compact(text: $denominator->toString())
+            )
         );
     }
 
@@ -205,7 +210,9 @@ final readonly class BigRational implements Number, Stringable
      */
     public function toJson(): string
     {
-        return json_encode($this->toString(), JSON_THROW_ON_ERROR);
+        $template = '"%s"';
+
+        return sprintf($template, str_replace(self::SEPARATOR, self::ESCAPED_SEPARATOR, $this->toString()));
     }
 
     /**
@@ -233,7 +240,7 @@ final readonly class BigRational implements Number, Stringable
         $numerator = $this->fraction->numerator;
         $denominator = $this->fraction->denominator;
 
-        if (max(strlen($numerator), strlen($denominator)) <= PHP_FLOAT_DIG) {
+        if (max(strlen((string)$numerator), strlen((string)$denominator)) <= PHP_FLOAT_DIG) {
             return (floatval($numerator) / floatval($denominator));
         }
 
@@ -268,8 +275,8 @@ final readonly class BigRational implements Number, Stringable
      */
     public function toString(): string
     {
-        if ($this->fraction->denominator === self::ONE) {
-            return $this->fraction->numerator;
+        if ($this->fraction->denominator === 1) {
+            return (string)$this->fraction->numerator;
         }
 
         $template = '%s/%s';
@@ -324,7 +331,7 @@ final readonly class BigRational implements Number, Stringable
      */
     public function toDecimal(int $scale, RoundingMode $rounding): BigDecimal
     {
-        $digits = $this->fraction->toDigits(scale: Scale::of(value: $scale), roundingMode: $rounding);
+        $digits = $this->fraction->toDigits(scale: Scale::bounded(value: $scale), roundingMode: $rounding);
 
         return BigDecimal::ofUnscaledValue(scale: $scale, unscaled: BigInteger::of(value: $digits->unscaled));
     }
@@ -379,7 +386,7 @@ final readonly class BigRational implements Number, Stringable
      */
     public function toBigInteger(): BigInteger
     {
-        if ($this->fraction->denominator !== self::ONE) {
+        if ($this->fraction->denominator !== 1) {
             throw InexactConversion::becauseFractionalPartWouldBeLost(value: $this->toString());
         }
 
@@ -408,7 +415,7 @@ final readonly class BigRational implements Number, Stringable
         $digits = $this->fraction->toExactDigits();
 
         return BigDecimal::ofUnscaledValue(
-            scale: $digits->scale->value,
+            scale: $digits->scale,
             unscaled: BigInteger::of(value: $digits->unscaled)
         );
     }

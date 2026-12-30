@@ -463,8 +463,8 @@ final class BigRationalTest extends TestCase
         /** @And that backend registered for the process */
         Calculators::register(calculator: $calculator);
 
-        /** @When a fraction that cannot be reduced is read */
-        BigRational::of(value: '355/113');
+        /** @When a fraction beyond the native range that cannot be reduced is read */
+        BigRational::of(value: '12345678901234567891/113');
 
         /** @Then a single operation is enough */
         self::assertSame(1, $calculator->operations());
@@ -574,7 +574,7 @@ final class BigRationalTest extends TestCase
     public function testHasTerminatingDecimalWhenTheLastDigitSharesNoFactorWithTenThenAnswersAtOnce(): void
     {
         /** @Given a fraction whose denominator is divisible by neither two nor five */
-        $fraction = BigRational::of(value: '1/111');
+        $fraction = BigRational::of(value: '1/1111111111111111111111');
 
         /** @And a backend that records what it is asked for */
         $calculator = new CountingCalculatorMock();
@@ -792,7 +792,7 @@ final class BigRationalTest extends TestCase
     {
         return [
             'Integer'      => ['value' => '3', 'operations' => 0],
-            'Twentieths'   => ['value' => '7/20', 'operations' => 2],
+            'Twentieths'   => ['value' => '7/20', 'operations' => 0],
             'Power of ten' => ['value' => '7/1000000', 'operations' => 0],
             'Power of two' => ['value' => '1/1267650600228229401496703205376', 'operations' => 2]
         ];

@@ -122,7 +122,9 @@ final readonly class Ratio implements Stringable, JsonSerializable
      */
     public function toJson(): string
     {
-        return json_encode($this->toString(), JSON_THROW_ON_ERROR);
+        $template = '"%s"';
+
+        return sprintf($template, $this->toString());
     }
 
     /**

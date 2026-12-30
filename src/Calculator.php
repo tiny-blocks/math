@@ -19,6 +19,10 @@ use TinyBlocks\Math\Exceptions\NegativeRoot;
  * <p>Every operand is a plain decimal integer string: optional leading <code>-</code>, then digits,
  * with no leading zero and no decimal point. Implementations may assume that shape.</p>
  *
+ * <p>An operation whose operands and result fit native integers does not reach an implementation. The
+ * exceptions are a division by a divisor that is not positive, and the square root of a negative integer or
+ * of one with more than about 15 digits.</p>
+ *
  * <p>An implementation refuses a zero divisor, a negative exponent and a negative radicand, with the
  * exceptions named below. This is the only validation it owes, because scale, range and shape are
  * settled before a value reaches here. An operand outside the described shape has no defined

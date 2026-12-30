@@ -372,6 +372,21 @@ final class BigDecimalTest extends TestCase
         );
     }
 
+    public function testToScaleWhenZeroTakesManyDigitsThenStaysZero(): void
+    {
+        /** @Given a decimal holding zero */
+        $zero = BigDecimal::zero();
+
+        /** @When it is taken to a scale with more digits than a native integer holds */
+        $actual = $zero->toScale(scale: 25, rounding: RoundingMode::HalfEven);
+
+        /** @Then it is still zero */
+        self::assertTrue($actual->isZero());
+
+        /** @And it carries every digit of the scale */
+        self::assertSame('0.0000000000000000000000000', $actual->toString());
+    }
+
     public function testDividedByWhenDivisorIsZeroThenDivisionByZero(): void
     {
         /** @Given a decimal */
@@ -643,8 +658,8 @@ final class BigDecimalTest extends TestCase
         /** @And that backend registered for the process */
         Calculators::register(calculator: $calculator);
 
-        /** @When a decimal is compared with a number that is not a fraction */
-        BigDecimal::of(value: '1234.56')->compareTo(other: $other);
+        /** @When a decimal beyond the native range is compared with a number that is not a fraction */
+        BigDecimal::of(value: '12345678901234567890.56')->compareTo(other: $other);
 
         /** @Then a single operation is enough */
         self::assertSame(1, $calculator->operations());
@@ -1227,43 +1242,85 @@ final class BigDecimalTest extends TestCase
     public static function squareRootProvider(): array
     {
         return [
-            'Irrational'       => [
+            'Half down'         => [
+                'value'    => '2.25',
+                'scale'    => 0,
+                'rounding' => RoundingMode::HalfDown,
+                'expected' => '1'
+            ],
+            'Half to up'        => [
+                'value'    => '2.25',
+                'scale'    => 0,
+                'rounding' => RoundingMode::HalfUp,
+                'expected' => '2'
+            ],
+            'Above halfway'     => [
+                'value'    => '3',
+                'scale'    => 0,
+                'rounding' => RoundingMode::HalfDown,
+                'expected' => '2'
+            ],
+            'Exact with zeros'  => [
+                'value'    => '2.25',
+                'scale'    => 2,
+                'rounding' => RoundingMode::Up,
+                'expected' => '1.50'
+            ],
+            'Fewer digits up'   => [
+                'value'    => '0.2500',
+                'scale'    => 1,
+                'rounding' => RoundingMode::Up,
+                'expected' => '0.5'
+            ],
+            'Fewer than needed' => [
+                'value'    => '0.0025',
+                'scale'    => 0,
+                'rounding' => RoundingMode::HalfEven,
+                'expected' => '0'
+            ],
+            'Below halfway'     => [
+                'value'    => '5',
+                'scale'    => 0,
+                'rounding' => RoundingMode::HalfUp,
+                'expected' => '2'
+            ],
+            'Irrational'        => [
                 'value'    => '2',
                 'scale'    => 10,
                 'rounding' => RoundingMode::HalfEven,
                 'expected' => '1.4142135624'
             ],
-            'Exact root'       => [
+            'Exact root'        => [
                 'value'    => '2.25',
                 'scale'    => 1,
                 'rounding' => RoundingMode::HalfEven,
                 'expected' => '1.5'
             ],
-            'Zero'             => [
+            'Zero'              => [
                 'value'    => '0',
                 'scale'    => 2,
                 'rounding' => RoundingMode::HalfEven,
                 'expected' => '0.00'
             ],
-            'Truncated'        => [
+            'Truncated'         => [
                 'value'    => '17',
                 'scale'    => 0,
                 'rounding' => RoundingMode::Down,
                 'expected' => '4'
             ],
-            'Rounded up'       => [
+            'Rounded up'        => [
                 'value'    => '17',
                 'scale'    => 0,
                 'rounding' => RoundingMode::Up,
                 'expected' => '5'
             ],
-            'Exact under up'   => [
+            'Exact under up'    => [
                 'value'    => '2.25',
                 'scale'    => 1,
                 'rounding' => RoundingMode::Up,
                 'expected' => '1.5'
             ],
-            'Scale below half' => [
+            'Scale below half'  => [
                 'value'    => '0.0001',
                 'scale'    => 1,
                 'rounding' => RoundingMode::HalfEven,

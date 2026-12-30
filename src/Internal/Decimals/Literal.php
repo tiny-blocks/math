@@ -6,6 +6,10 @@ namespace TinyBlocks\Math\Internal\Decimals;
 
 use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
 
+use function floatval;
+use function intval;
+use function strlen;
+
 final readonly class Literal
 {
     private const string ZERO = '0';
@@ -13,7 +17,7 @@ final readonly class Literal
     private const string PATTERN = '/^([+-]?(?=\.?\d)\d*(?:\.(\d*))?)(?:[eE]([+-]?\d+))?$/D';
     private const int MAXIMUM_EXPANSION = 10000;
 
-    public function toDigits(string $text): Digits
+    public static function toDigits(string $text): Digits
     {
         if (preg_match(self::PATTERN, $text, $parts) !== 1) {
             throw NumberNotWellFormed::becauseValueIsNotNumeric(value: $text);
@@ -29,7 +33,7 @@ final readonly class Literal
         $mantissa = str_replace(self::POINT, '', $parts[1]);
 
         return Digits::of(
-            scale: Scale::of(value: max(0, $places)),
+            scale: Scale::bounded(value: max(0, $places)),
             unscaled: Digits::normalized(
                 text: str_pad($mantissa, (strlen($mantissa) - $places), self::ZERO)
             )

@@ -9,9 +9,9 @@ use TinyBlocks\Math\Internal\Backends\NativeCalculator;
 
 final readonly class EuclideanCalculatorMock implements Calculator
 {
-    private const string MINUS = '-';
+    use NativeDelegationMock;
 
-    private NativeCalculator $delegate;
+    private const string MINUS = '-';
 
     public function __construct()
     {
@@ -21,11 +21,6 @@ final readonly class EuclideanCalculatorMock implements Calculator
     public function add(string $left, string $right): string
     {
         return $this->delegate->add(left: $left, right: $right);
-    }
-
-    public function power(string $base, int $exponent): string
-    {
-        return $this->delegate->power(base: $base, exponent: $exponent);
     }
 
     public function compare(string $left, string $right): int
@@ -55,15 +50,5 @@ final readonly class EuclideanCalculatorMock implements Calculator
         return str_starts_with($remainder, self::MINUS)
             ? $this->delegate->add(left: $remainder, right: ltrim($denominator, self::MINUS))
             : $remainder;
-    }
-
-    public function squareRoot(string $radicand): string
-    {
-        return $this->delegate->squareRoot(radicand: $radicand);
-    }
-
-    public function isAvailable(): bool
-    {
-        return $this->delegate->isAvailable();
     }
 }
