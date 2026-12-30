@@ -725,7 +725,7 @@ BigInteger::of(value: 42)->isOdd();  # false
 | Method            | Returns                                                     |
 |-------------------|-------------------------------------------------------------|
 | `toString()`      | The digits.                                                 |
-| `toInt()`         | A PHP `int`. Raises `IntegerOverflow` when it does not fit. |
+| `toInteger()`     | A PHP `int`. Raises `IntegerOverflow` when it does not fit. |
 | `toBigDecimal()`  | A `BigDecimal` with scale 0.                                |
 | `toBigRational()` | A `BigRational` with denominator one.                       |
 
@@ -907,7 +907,7 @@ the division is the last step.
 ### 02. When should I round?
 
 Once, at the end, when you show or store the value. Each extra rounding adds an error. For money, the scale is the
-number of fraction digits of the currency, which `Currency::getFractionDigits()` of
+number of fraction digits of the currency, which `Currency::fractionDigits()` of
 [tiny-blocks/currency](https://github.com/tiny-blocks/currency) returns.
 
 ### 03. Why are 5.0 and 5.00 not always equal?

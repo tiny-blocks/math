@@ -104,13 +104,6 @@ final readonly class Digits
         );
     }
 
-    public function toInt(): int
-    {
-        return is_int($this->unscaled)
-            ? $this->unscaled
-            : throw IntegerOverflow::becauseValueExceedsIntegerRange(value: $this->unscaled);
-    }
-
     public function value(): string
     {
         $text = (string)$this->unscaled;
@@ -208,6 +201,13 @@ final readonly class Digits
                 denominator: $divisor->unscaled
             )
         );
+    }
+
+    public function toInteger(): int
+    {
+        return is_int($this->unscaled)
+            ? $this->unscaled
+            : throw IntegerOverflow::becauseValueExceedsIntegerRange(value: $this->unscaled);
     }
 
     public function withScale(int $scale, RoundingMode $roundingMode): Digits

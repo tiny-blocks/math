@@ -169,17 +169,6 @@ final readonly class BigInteger implements Number, Stringable
     }
 
     /**
-     * Returns this integer as a native integer.
-     *
-     * @return int The native integer.
-     * @throws IntegerOverflow If the value is outside the native integer range.
-     */
-    public function toInt(): int
-    {
-        return $this->digits->toInt();
-    }
-
-    /**
      * Tells whether this integer holds the same digits as another integer.
      *
      * <p>Structural equality. Two BigInteger instances holding the same value are always equal,
@@ -347,6 +336,17 @@ final readonly class BigInteger implements Number, Stringable
     public function remainder(BigInteger $divisor): BigInteger
     {
         return new BigInteger(digits: $this->digits->remainder(divisor: $divisor->digits));
+    }
+
+    /**
+     * Returns this integer as a native integer.
+     *
+     * @return int The native integer.
+     * @throws IntegerOverflow If the value is outside the native integer range.
+     */
+    public function toInteger(): int
+    {
+        return $this->digits->toInteger();
     }
 
     /**

@@ -198,7 +198,7 @@ final class PercentageTest extends TestCase
 
         /** @Then it is a JSON string carrying the percent sign, and it round-trips */
         self::assertSame('"12.5%"', $actual);
-        self::assertTrue(Percentage::of(value: json_decode((string)$actual))->equals(other: $percentage));
+        self::assertTrue(Percentage::of(value: json_decode($actual))->equals(other: $percentage));
 
         /** @And toJson gives the text of json_encode */
         self::assertSame(json_encode($percentage), $percentage->toJson());

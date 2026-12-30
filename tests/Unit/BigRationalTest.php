@@ -349,7 +349,7 @@ final class BigRationalTest extends TestCase
         /** @When both terms are taken */
         $actual = BigRational::of(value: $value);
 
-        /** @Then the denominator is strictly positive and the numerator carries the sign */
+        /** @Then the denominator is strictly positive, and the numerator carries the sign */
         self::assertSame($numerator, $actual->numerator()->toString());
         self::assertSame($denominator, $actual->denominator()->toString());
     }

@@ -199,7 +199,7 @@ final class RatioTest extends TestCase
 
         /** @Then it is a JSON string carrying the colon, and it round-trips */
         self::assertSame('"16:9"', $actual);
-        self::assertTrue(Ratio::from(value: json_decode((string)$actual))->equals(other: $ratio));
+        self::assertTrue(Ratio::from(value: json_decode($actual))->equals(other: $ratio));
 
         /** @And toJson gives the text of json_encode */
         self::assertSame(json_encode($ratio), $ratio->toJson());

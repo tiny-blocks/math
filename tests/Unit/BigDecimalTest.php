@@ -40,7 +40,7 @@ final class BigDecimalTest extends TestCase
         /** @When it is negated */
         $actual = $amount->negated();
 
-        /** @Then the sign flips and the scale is untouched */
+        /** @Then the sign flips, and the scale is untouched */
         self::assertSame('-1.50', $actual->toString());
     }
 
@@ -52,7 +52,7 @@ final class BigDecimalTest extends TestCase
         /** @When its magnitude is taken */
         $actual = $amount->absolute();
 
-        /** @Then the sign is gone and the scale is untouched */
+        /** @Then the sign is gone, and the scale is untouched */
         self::assertSame('1.50', $actual->toString());
     }
 
@@ -317,7 +317,7 @@ final class BigDecimalTest extends TestCase
         /** @When it is raised to that power */
         $actual = BigDecimal::of(value: $value)->power(exponent: $exponent);
 
-        /** @Then the result is exact and its scale is the scale times the exponent */
+        /** @Then the result is exact, and its scale is the scale times the exponent */
         self::assertSame($expected, $actual->toString());
     }
 
@@ -595,7 +595,7 @@ final class BigDecimalTest extends TestCase
         /** @When trailing zeros are dropped */
         $actual = BigDecimal::of(value: $value)->withoutTrailingZeros();
 
-        /** @Then the value is unchanged and the scale is minimal */
+        /** @Then the value is unchanged, and the scale is minimal */
         self::assertSame($expected, $actual->toString());
     }
 

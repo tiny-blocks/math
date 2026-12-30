@@ -19,8 +19,6 @@ final readonly class Arithmetic
     private const int ZERO = 0;
     private const string MINUS = '-';
     private const string FILLER = '0';
-    private const string LARGEST = (string)PHP_INT_MAX;
-    private const string SMALLEST = (string)PHP_INT_MIN;
     private const string EVEN_DIGITS = '02468';
     private const int LONGEST_LENGTH = 20;
     private const int EXACT_FLOAT_ROOT = 4503599627370496;
@@ -28,7 +26,8 @@ final readonly class Arithmetic
 
     public static function add(int|string $left, int|string $right): int|string
     {
-        $sum = is_int($left) && is_int($right) ? (intval($left) + intval($right)) : null;
+        $areNative = is_int($left) && is_int($right);
+        $sum = $areNative ? (intval($left) + intval($right)) : null;
 
         return is_int($sum)
             ? $sum
@@ -57,7 +56,7 @@ final readonly class Arithmetic
     public static function compact(string $text): int|string
     {
         $length = strlen($text);
-        $limit = $length === self::LONGEST_LENGTH ? self::SMALLEST : self::LARGEST;
+        $limit = $length === self::LONGEST_LENGTH ? (string)PHP_INT_MIN : (string)PHP_INT_MAX;
 
         return $length < self::UNCERTAIN_LENGTH || ($length <= self::LONGEST_LENGTH && strcmp($text, $limit) <= 0)
             ? intval($text)
@@ -106,7 +105,8 @@ final readonly class Arithmetic
 
     public static function multiply(int|string $left, int|string $right): int|string
     {
-        $product = is_int($left) && is_int($right) ? (intval($left) * intval($right)) : null;
+        $areNative = is_int($left) && is_int($right);
+        $product = $areNative ? (intval($left) * intval($right)) : null;
 
         return is_int($product)
             ? $product
@@ -125,9 +125,8 @@ final readonly class Arithmetic
 
     public static function subtract(int|string $minuend, int|string $subtrahend): int|string
     {
-        $difference = is_int($minuend) && is_int($subtrahend)
-            ? (intval($minuend) - intval($subtrahend))
-            : null;
+        $areNative = is_int($minuend) && is_int($subtrahend);
+        $difference = $areNative ? (intval($minuend) - intval($subtrahend)) : null;
 
         return is_int($difference)
             ? $difference

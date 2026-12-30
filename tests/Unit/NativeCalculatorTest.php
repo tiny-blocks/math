@@ -130,7 +130,7 @@ final class NativeCalculatorTest extends TestCase
         /** @When the integer division runs through the pure PHP backend */
         $actual = BigInteger::of(value: $numerator);
 
-        /** @Then the quotient truncates toward zero and the remainder follows the dividend */
+        /** @Then the quotient truncates toward zero, and the remainder follows the dividend */
         self::assertSame($quotient, $actual->quotient(divisor: BigInteger::of(value: $denominator))->toString());
         self::assertSame($remainder, $actual->remainder(divisor: BigInteger::of(value: $denominator))->toString());
     }

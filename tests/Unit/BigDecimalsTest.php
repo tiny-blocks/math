@@ -128,7 +128,7 @@ final class BigDecimalsTest extends TestCase
         /** @When a collection is built from them */
         $actual = BigDecimals::of(...$literals);
 
-        /** @Then the names are dropped and the collection stays an ordered list */
+        /** @Then the names are dropped, and the collection stays an ordered list */
         self::assertSame(
             ['1.50', '2.25'],
             array_map(static fn(BigDecimal $part): string => $part->toString(), $actual->all())
@@ -146,7 +146,7 @@ final class BigDecimalsTest extends TestCase
         /** @When a collection is built from them */
         $actual = BigDecimals::from(first: $first, second: $second);
 
-        /** @Then the names are dropped and the collection stays an ordered list */
+        /** @Then the names are dropped, and the collection stays an ordered list */
         self::assertSame(
             ['1.50', '2.25'],
             array_map(static fn(BigDecimal $part): string => $part->toString(), $actual->all())
