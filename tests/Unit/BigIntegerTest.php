@@ -403,18 +403,6 @@ final class BigIntegerTest extends TestCase
         $number->squareRoot();
     }
 
-    #[DataProvider('nativeRangeProvider')]
-    public function testToIntWhenValueFitsThenReturnsTheNativeInteger(string $value, int $expected): void
-    {
-        /** @Given an integer literal at a boundary of the native range */
-
-        /** @When it is converted to a native integer */
-        $actual = BigInteger::of(value: $value)->toInt();
-
-        /** @Then the boundary itself is accepted */
-        self::assertSame($expected, $actual);
-    }
-
     public function testMultipliedByThenStaysExactPastTheFloatMantissa(): void
     {
         /** @Given an integer beyond the float mantissa */
@@ -506,6 +494,18 @@ final class BigIntegerTest extends TestCase
         BigInteger::fromBase(base: 16, value: $value);
     }
 
+    #[DataProvider('nativeRangeProvider')]
+    public function testToIntegerWhenValueFitsThenReturnsTheNativeInteger(string $value, int $expected): void
+    {
+        /** @Given an integer literal at a boundary of the native range */
+
+        /** @When it is converted to a native integer */
+        $actual = BigInteger::of(value: $value)->toInteger();
+
+        /** @Then the boundary itself is accepted */
+        self::assertSame($expected, $actual);
+    }
+
     #[DataProvider('wideDivisorProvider')]
     public function testGreatestCommonDivisorWhenValuesAreWideThenStaysExact(
         string $value,
@@ -519,18 +519,6 @@ final class BigIntegerTest extends TestCase
 
         /** @Then no digit is lost */
         self::assertSame($expected, $actual->toString());
-    }
-
-    public function testToIntWhenValueBelowTheNativeRangeThenIntegerOverflow(): void
-    {
-        /** @Given an integer one below the smallest native integer */
-        $number = BigInteger::of(value: '-9223372036854775809');
-
-        /** @Then a failure describing the overflow is raised */
-        $this->expectException(IntegerOverflow::class);
-
-        /** @When it is converted to a native integer */
-        $number->toInt();
     }
 
     #[DataProvider('nativeBoundaryProvider')]
@@ -572,18 +560,6 @@ final class BigIntegerTest extends TestCase
         BigInteger::of(value: $value);
     }
 
-    public function testToIntWhenValueExceedsTheNativeRangeThenIntegerOverflow(): void
-    {
-        /** @Given an integer one beyond the largest native integer */
-        $number = BigInteger::of(value: '9223372036854775808');
-
-        /** @Then a failure describing the overflow is raised */
-        $this->expectException(IntegerOverflow::class);
-
-        /** @When it is converted to a native integer */
-        $number->toInt();
-    }
-
     #[DataProvider('rootOperationProvider')]
     #[RequiresPhpExtension('bcmath')]
     public function testSquareRootWhenAFloatHoldsTheRootThenTheBackendIsNotAsked(int $value, int $operations): void
@@ -599,6 +575,18 @@ final class BigIntegerTest extends TestCase
 
         /** @Then the backend is asked only past the integers whose root a float gives exactly */
         self::assertSame($operations, $calculator->operations());
+    }
+
+    public function testToIntegerWhenValueBelowTheNativeRangeThenIntegerOverflow(): void
+    {
+        /** @Given an integer one below the smallest native integer */
+        $number = BigInteger::of(value: '-9223372036854775809');
+
+        /** @Then a failure describing the overflow is raised */
+        $this->expectException(IntegerOverflow::class);
+
+        /** @When it is converted to a native integer */
+        $number->toInteger();
     }
 
     public function testFromBaseWhenBaseIsAboveTheSupportedRangeThenBaseOutOfRange(): void
@@ -623,6 +611,18 @@ final class BigIntegerTest extends TestCase
 
         /** @When an integer is read in base two */
         BigInteger::fromBase(base: 2, value: $value);
+    }
+
+    public function testToIntegerWhenValueExceedsTheNativeRangeThenIntegerOverflow(): void
+    {
+        /** @Given an integer one beyond the largest native integer */
+        $number = BigInteger::of(value: '9223372036854775808');
+
+        /** @Then a failure describing the overflow is raised */
+        $this->expectException(IntegerOverflow::class);
+
+        /** @When it is converted to a native integer */
+        $number->toInteger();
     }
 
     public function testFromBaseWhenBaseIsOutsideTheSupportedRangeThenBaseOutOfRange(): void
