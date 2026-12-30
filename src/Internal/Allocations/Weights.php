@@ -11,6 +11,8 @@ use TinyBlocks\Math\Internal\Decimals\Digits;
 
 final readonly class Weights
 {
+    private const int INTEGRAL = 0;
+
     /** @param list<int|string> $units */
     private function __construct(private int|string $total, private array $units)
     {
@@ -19,40 +21,32 @@ final readonly class Weights
     /** @param list<Digits> $weights */
     public static function of(array $weights): Weights
     {
-        $total = Digits::from(value: 0);
+        $scale = self::INTEGRAL;
 
         foreach ($weights as $weight) {
             if ($weight->isNegative()) {
                 throw NegativeWeight::becauseWeightIsNegative(weight: $weight->value());
             }
 
-            $total = $total->plus(other: $weight);
+            $scale = max($scale, $weight->scale);
         }
 
-        if ($total->isZero()) {
-            throw DivisionByZero::becauseWeightsSumToZero();
+        $total = 0;
+        $units = [];
+
+        foreach ($weights as $weight) {
+            $unit = $weight->alignedTo(scale: $scale);
+            $total = Arithmetic::add(left: $total, right: $unit);
+            $units[] = $unit;
         }
 
-        return new Weights(
-            total: $total->unscaled,
-            units: array_map(
-                static fn(Digits $weight): int|string => $weight->alignedTo(scale: $total->scale),
-                $weights
-            )
-        );
+        return $total === 0
+            ? throw DivisionByZero::becauseWeightsSumToZero()
+            : new Weights(total: $total, units: $units);
     }
 
     public function sharesOf(int|string $amount): Shares
     {
-        return Shares::of(
-            amount: $amount,
-            shares: array_map(
-                fn(int|string $weight): Share => Share::of(
-                    total: $this->total,
-                    numerator: Arithmetic::multiply(left: $amount, right: $weight)
-                ),
-                $this->units
-            )
-        );
+        return Shares::of(total: $this->total, amount: $amount, weights: $this->units);
     }
 }

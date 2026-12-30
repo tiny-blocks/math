@@ -345,14 +345,14 @@ final readonly class BigDecimal implements Number, Stringable
     {
         $amount = $this->toScaleExact(scale: $scale)->digits;
         $weighed = array_map(static fn(BigDecimal $weight): Digits => $weight->digits, $weights->all());
-        $settled = Weights::of(weights: $weighed)->sharesOf(amount: $amount->unscaled)->settled();
-
-        return BigDecimals::from(...array_map(
+        $parts = array_map(
             static fn(int|string $unscaled): BigDecimal => new BigDecimal(
-                digits: Digits::of(scale: $amount->scale, unscaled: $unscaled)
+                digits: Digits::of(scale: $scale, unscaled: $unscaled)
             ),
-            $settled
-        ));
+            Weights::of(weights: $weighed)->sharesOf(amount: $amount->unscaled)->settled()
+        );
+
+        return BigDecimals::from(...$parts);
     }
 
     /**

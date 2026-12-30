@@ -17,7 +17,8 @@ final readonly class GreatestCommonDivisor
 
         while (is_string($right)) {
             $remainder = $calculator->remainder(numerator: (string)$left, denominator: $right);
-            [$left, $right] = [$right, Arithmetic::compact(text: $remainder)];
+            $left = $right;
+            $right = Arithmetic::compact(text: $remainder);
         }
 
         if ($right === 0) {

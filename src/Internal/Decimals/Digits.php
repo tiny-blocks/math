@@ -65,7 +65,7 @@ final readonly class Digits
     public function fits(int $scale): bool
     {
         return $this->isZero()
-            || strspn(strrev((string)$this->unscaled), self::ZERO) >= ($this->scale - $scale);
+            || str_ends_with((string)$this->unscaled, str_repeat(self::ZERO, max(0, ($this->scale - $scale))));
     }
 
     public function plus(Digits $other): Digits
