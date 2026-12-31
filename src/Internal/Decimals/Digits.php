@@ -279,13 +279,11 @@ final readonly class Digits
         );
     }
 
-    /** @return array{scale: Scale, unscaled: string} */
     public function __serialize(): array
     {
         return ['scale' => Scale::of(value: $this->scale), 'unscaled' => (string)$this->unscaled];
     }
 
-    /** @param array{scale: Scale, unscaled: string} $data */
     public function __unserialize(array $data): void
     {
         $this->scale = $data['scale']->value;

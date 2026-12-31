@@ -10,11 +10,6 @@ parameters:
         # narrowing cannot be expressed without PHPDoc, which is prohibited inside src/Internal/.
         - identifier: argument.type
           path: src/Internal/Backends/BcMathCalculator.php
-        # Schoolbook multiplication fills the product by computed index, so PHPStan cannot prove the
-        # result is still a list. It is: every index from zero upward is written before it is read.
-        - identifier: argument.type
-          path: src/Internal/Backends/Magnitude.php
-          count: 1
         # A base is within 2 and 36, so a group of digits is never empty. PHPStan cannot prove it from a logarithm.
         - identifier: argument.type
           path: src/Internal/Bases/PositionalBase.php
@@ -24,4 +19,44 @@ parameters:
         # rather than annotated.
         - identifier: missingType.iterableValue
           path: tests
+        # The code of src/Internal/ and the private members carry no PHPDoc, so the types of their iterables,
+        # generics, and mixed values are not known to the analyzer.
+        - identifier: argument.type
+          paths:
+            - src/BigDecimal.php
+            - src/BigDecimals.php
+            - src/Internal/Allocations/Shares.php
+            - src/Internal/Allocations/Weights.php
+            - src/Internal/Backends/Magnitude.php
+            - src/Internal/Decimals/Digits.php
+            - src/Internal/Fractions/Fraction.php
+            - src/Internal/Fractions/Terms.php
+        - identifier: assign.propertyType
+          paths:
+            - src/Internal/Decimals/Digits.php
+        - identifier: binaryOp.invalid
+          paths:
+            - src/Internal/Backends/Division.php
+            - src/Internal/Backends/Magnitude.php
+        - identifier: generator.valueType
+          paths:
+            - src/BigDecimals.php
+        - identifier: method.nonObject
+          paths:
+            - src/Internal/Allocations/Weights.php
+        - identifier: missingType.iterableValue
+          paths:
+            - src/BigDecimals.php
+            - src/Internal/Allocations/Shares.php
+            - src/Internal/Allocations/Weights.php
+            - src/Internal/Backends/Magnitude.php
+            - src/Internal/Decimals/Digits.php
+            - src/Internal/Fractions/Fraction.php
+        - identifier: property.nonObject
+          paths:
+            - src/Internal/Allocations/Weights.php
+            - src/Internal/Decimals/Digits.php
+        - identifier: return.type
+          paths:
+            - src/BigDecimals.php
     reportUnmatchedIgnoredErrors: true

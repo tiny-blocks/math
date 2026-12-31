@@ -30,11 +30,15 @@ final readonly class PositionalBase
     private const string ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
     private const int GROUP_BITS = PHP_INT_SIZE === 8 ? 62 : 30;
 
+    private int $groupWidth;
+
     private function __construct(private int $base)
     {
         if ($this->base < self::MINIMUM || $this->base > self::MAXIMUM) {
             throw BaseOutOfRange::becauseBaseIsOutsideBounds(base: $this->base, bounds: self::BOUNDS);
         }
+
+        $this->groupWidth = intval((self::GROUP_BITS / log($this->base, 2)));
     }
 
     public static function of(int $base): PositionalBase
@@ -45,8 +49,7 @@ final readonly class PositionalBase
     public function toText(Digits $digits): string
     {
         $text = '';
-        $width = $this->groupWidth();
-        $divisor = strval(($this->base ** $width));
+        $divisor = strval(($this->base ** $this->groupWidth));
         $remaining = Arithmetic::absolute(value: $digits->unscaled);
         $calculator = Calculators::active();
 
@@ -56,8 +59,8 @@ final readonly class PositionalBase
                 minuend: $remaining,
                 subtrahend: $calculator->multiply(left: $quotient, right: $divisor)
             );
-            $padded = str_pad(base_convert($group, self::DECIMAL, $this->base), $width, self::ZERO, STR_PAD_LEFT);
-            $text = substr_replace($text, $padded, 0, 0);
+            $converted = base_convert($group, self::DECIMAL, $this->base);
+            $text = substr_replace($text, str_pad($converted, $this->groupWidth, self::ZERO, STR_PAD_LEFT), 0, 0);
             $remaining = Arithmetic::compact(text: $quotient);
         }
 
@@ -76,9 +79,8 @@ final readonly class PositionalBase
             throw NumberNotWellFormed::becauseValueIsNotNumeric(value: $value);
         }
 
-        $width = $this->groupWidth();
-        $multiplier = ($this->base ** $width);
-        $groups = array_reverse(str_split(strrev($magnitude), $width));
+        $multiplier = ($this->base ** $this->groupWidth);
+        $groups = array_reverse(str_split(strrev($magnitude), $this->groupWidth));
         $unscaled = intval(strrev(array_shift($groups)), $this->base);
 
         foreach ($groups as $group) {
@@ -92,10 +94,5 @@ final readonly class PositionalBase
             scale: 0,
             unscaled: $isNegative ? Arithmetic::negated(value: $unscaled) : $unscaled
         );
-    }
-
-    private function groupWidth(): int
-    {
-        return intval((self::GROUP_BITS / log($this->base, 2)));
     }
 }

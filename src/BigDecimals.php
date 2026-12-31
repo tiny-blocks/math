@@ -30,7 +30,6 @@ final readonly class BigDecimals implements Countable, IteratorAggregate, JsonSe
 
     private const string SEPARATOR = ',';
 
-    /** @param list<BigDecimal> $values */
     private function __construct(private array $values)
     {
     }

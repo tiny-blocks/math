@@ -7,18 +7,15 @@ namespace TinyBlocks\Math\Internal\Allocations;
 use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\NegativeWeight;
 use TinyBlocks\Math\Internal\Arithmetic;
-use TinyBlocks\Math\Internal\Decimals\Digits;
 
 final readonly class Weights
 {
     private const int INTEGRAL = 0;
 
-    /** @param list<int|string> $units */
     private function __construct(private int|string $total, private array $units)
     {
     }
 
-    /** @param list<Digits> $weights */
     public static function of(array $weights): Weights
     {
         $scale = self::INTEGRAL;
