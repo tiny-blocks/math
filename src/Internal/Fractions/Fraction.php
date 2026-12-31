@@ -142,6 +142,13 @@ final readonly class Fraction
         );
     }
 
+    public function floatQuotient(): ?float
+    {
+        $longest = max(strlen((string)$this->numerator), strlen((string)$this->denominator));
+
+        return $longest <= PHP_FLOAT_DIG ? (floatval($this->numerator) / floatval($this->denominator)) : null;
+    }
+
     public function toExactDigits(): Digits
     {
         $divisor = (string)$this->denominator;
@@ -190,13 +197,11 @@ final readonly class Fraction
         ) === 0;
     }
 
-    /** @return array{numerator: string, denominator: string} */
     public function __serialize(): array
     {
         return ['numerator' => (string)$this->numerator, 'denominator' => (string)$this->denominator];
     }
 
-    /** @param array{numerator: string, denominator: string} $data */
     public function __unserialize(array $data): void
     {
         $this->numerator = Arithmetic::compact(text: $data['numerator']);

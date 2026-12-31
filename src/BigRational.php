@@ -16,6 +16,7 @@ use TinyBlocks\Math\Exceptions\ScaleOutOfRange;
 use TinyBlocks\Math\Internal\Arithmetic;
 use TinyBlocks\Math\Internal\Decimals\Scale;
 use TinyBlocks\Math\Internal\Fractions\Fraction;
+use TinyBlocks\Math\Internal\Fractions\Terms;
 use TinyBlocks\Math\Internal\JsonBehavior;
 use TinyBlocks\Math\Internal\NumberComparison;
 use TinyBlocks\Math\Internal\StructuralHash;
@@ -64,20 +65,14 @@ final readonly class BigRational implements Number, Stringable
     public static function of(string|int $value): BigRational
     {
         $literal = (string)$value;
-        $parts = explode(self::SEPARATOR, $literal);
 
-        if (count($parts) === 1) {
+        if (!str_contains($literal, self::SEPARATOR)) {
             return BigDecimal::of(value: $value)->toBigRational();
         }
 
-        if (count($parts) > 2 || in_array('', $parts, true)) {
-            throw NumberNotWellFormed::becauseValueIsNotNumeric(value: $literal);
-        }
+        $terms = Terms::of(value: $literal, separator: self::SEPARATOR);
 
-        return BigRational::ofFraction(
-            numerator: BigInteger::of(value: $parts[0]),
-            denominator: BigInteger::of(value: $parts[1])
-        );
+        return BigRational::ofFraction(numerator: $terms->numerator, denominator: $terms->denominator);
     }
 
     /**
@@ -237,14 +232,8 @@ final readonly class BigRational implements Number, Stringable
      */
     public function toFloat(): float
     {
-        $numerator = $this->fraction->numerator;
-        $denominator = $this->fraction->denominator;
-
-        if (max(strlen((string)$numerator), strlen((string)$denominator)) <= PHP_FLOAT_DIG) {
-            return (floatval($numerator) / floatval($denominator));
-        }
-
-        return $this->toDecimal(scale: self::FLOAT_SCALE, rounding: RoundingMode::HalfEven)->toFloat();
+        return ($this->fraction->floatQuotient()
+            ?? $this->toDecimal(scale: self::FLOAT_SCALE, rounding: RoundingMode::HalfEven)->toFloat());
     }
 
     /**

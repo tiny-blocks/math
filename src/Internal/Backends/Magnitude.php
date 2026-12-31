@@ -23,7 +23,6 @@ final readonly class Magnitude
     private const int ROOT_MARGIN = 2;
     private const int DIGITS_PER_LIMB = 9;
 
-    /** @param list<int> $limbs */
     private function __construct(public array $limbs)
     {
     }
@@ -39,7 +38,6 @@ final readonly class Magnitude
         );
     }
 
-    /** @param list<int> $limbs */
     public static function from(array $limbs): Magnitude
     {
         while (array_last($limbs) === 0) {

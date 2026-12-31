@@ -11,13 +11,8 @@ final readonly class CalculatorSelection
 {
     public function resolved(Calculator ...$candidates): Calculator
     {
-        foreach ($candidates as $candidate) {
-            if ($candidate->isAvailable()) {
-                return $candidate;
-            }
-        }
-
-        throw CalculatorNotAvailable::becauseNoBackendCanRun();
+        return (array_find($candidates, static fn(Calculator $candidate): bool => $candidate->isAvailable())
+            ?? throw CalculatorNotAvailable::becauseNoBackendCanRun());
     }
 
     public function verified(Calculator $calculator): Calculator

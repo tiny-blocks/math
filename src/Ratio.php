@@ -11,6 +11,7 @@ use TinyBlocks\Math\Exceptions\DivisionByZero;
 use TinyBlocks\Math\Exceptions\InexactConversion;
 use TinyBlocks\Math\Exceptions\NumberNotWellFormed;
 use TinyBlocks\Math\Exceptions\ScaleOutOfRange;
+use TinyBlocks\Math\Internal\Fractions\Terms;
 use TinyBlocks\Math\Internal\JsonBehavior;
 use TinyBlocks\Math\Internal\StructuralHash;
 
@@ -75,13 +76,11 @@ final readonly class Ratio implements Stringable, JsonSerializable
      */
     public static function from(string $value): Ratio
     {
-        $terms = explode(self::SEPARATOR, $value);
+        $terms = Terms::of(value: $value, separator: self::SEPARATOR);
 
-        if (count($terms) !== 2 || in_array('', $terms, true)) {
-            throw NumberNotWellFormed::becauseValueIsNotNumeric(value: $value);
-        }
-
-        return Ratio::of(antecedent: $terms[0], consequent: $terms[1]);
+        return new Ratio(
+            proportion: BigRational::ofFraction(numerator: $terms->numerator, denominator: $terms->denominator)
+        );
     }
 
     /**
